@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\UserRole;
+use App\Models\AuditLog;
+use App\Models\WhatsappConversation;
+use App\Models\WhatsappMessage;
+use App\Repositories\Glpi\GlpiDirectoryRepositoryInterface;
+use App\Repositories\Glpi\GlpiTicketRepositoryInterface;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+/**
+ * CRM do WhatsApp: lista de conversas, conversa aberta e ações da equipe.
+ * Nesta etapa não há conexão: o que a equipe "envia" fica gravado como não
+ * enviado (delivery = local) e sai quando a Evolution API for ligada.
+ */
+class WhatsappController extends Controller
+{
+    private const FILTROS = ['todas', 'aguardando', 'equipe', 'minhas', 'assistente', 'encerrada'];
+
+    public function index(Request $request, GlpiDirectoryRepositoryInterface $dir, GlpiTicketRepositoryInterface $tickets): View
+    {
+        $user = $request->user();
+        $filtro = in_array($request->query('f'), self::FILTROS, true) ? $request->query('f') : 'todas';
+        $q = trim((string) $request->query('q', ''));
+
+        $base = WhatsappConversation::query()->with(['lastMessage', 'assignee']);
+        $lista = (clone $base)
+            ->when($filtro === 'minhas', fn ($b) => $b->where('assigned_user_id', $user->id)->where('status', 'equipe'))
+            ->when(! in_array($filtro, ['todas', 'minhas'], true), fn ($b) => $b->where('status', $filtro))
+            ->when($filtro === 'todas', fn ($b) => $b->where('status', '!=', 'encerrada'))
+            ->when($q !== '', function ($b) use ($q) {
+                $like = '%'.mb_strtolower($q).'%';
+                $digits = preg_replace('/\D/', '', $q);
+                $b->where(function ($w) use ($like, $digits) {
+                    $w->whereRaw('lower(coalesce(contact_name, \'\')) like ?', [$like])
+                        ->orWhereRaw('lower(coalesce(glpi_user_name, \'\')) like ?', [$like])
+                        ->orWhereRaw('lower(coalesce(glpi_entity, \'\')) like ?', [$like]);
+                    if ($digits !== '') {
+                        $w->orWhere('phone', 'like', '%'.$digits.'%');
+                    }
+                });
+            })
+            // Aguardando equipe primeiro; depois as mais recentes.
+            ->orderByRaw("case when status = 'aguardando' then 0 else 1 end")
+            ->orderByDesc('last_message_at')
+            ->limit(200)
+            ->get();
+
+        $contagem = WhatsappConversation::query()
+            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $minhas = WhatsappConversation::where('assigned_user_id', $user->id)->where('status', 'equipe')->count();
+
+        $atual = $request->filled('c')
+            ? WhatsappConversation::with(['messages.user', 'assignee'])->find((int) $request->query('c'))
+            : null;
+        if ($atual && $atual->unread > 0) {
+            $atual->update(['unread' => 0]);
+        }
+
+        return view('whatsapp.index', [
+            'lista' => $lista,
+            'atual' => $atual,
+            'filtro' => $filtro,
+            'q' => $q,
+            'contagem' => $contagem,
+            'minhas' => $minhas,
+            'chamados' => $atual ? $this->chamadosDoCliente($atual, $tickets) : collect(),
+            'clientes' => $atual && ! $atual->glpi_user_id ? $this->clientes($dir) : collect(),
+            'conectado' => (bool) config('whatsapp.connected'),
+        ]);
+    }
+
+    /** Equipe assume a conversa: o assistente para de responder nela. */
+    public function assumir(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $conversa->update(['status' => 'equipe', 'assigned_user_id' => $request->user()->id]);
+        $this->sistema($conversa, $request->user()->name.' assumiu a conversa.');
+
+        return $this->voltar($conversa, 'Conversa assumida. O assistente não responde mais nela.');
+    }
+
+    /** Devolve ao assistente (ele volta a responder). */
+    public function devolver(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $conversa->update(['status' => 'assistente', 'assigned_user_id' => null, 'handoff_reason' => null]);
+        $this->sistema($conversa, $request->user()->name.' devolveu a conversa ao assistente.');
+
+        return $this->voltar($conversa, 'Conversa devolvida ao assistente.');
+    }
+
+    public function encerrar(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $conversa->update(['status' => 'encerrada', 'unread' => 0]);
+        $this->sistema($conversa, 'Conversa encerrada por '.$request->user()->name.'.');
+
+        return $this->voltar($conversa, 'Conversa encerrada.');
+    }
+
+    public function reabrir(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $conversa->update(['status' => 'equipe', 'assigned_user_id' => $request->user()->id]);
+        $this->sistema($conversa, 'Conversa reaberta por '.$request->user()->name.'.');
+
+        return $this->voltar($conversa, 'Conversa reaberta.');
+    }
+
+    /** Resposta da equipe ao cliente. Sem conexão, fica gravada como "não enviada". */
+    public function enviar(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+        $user = $request->user();
+
+        // Quem responde passa a ser o responsável (o assistente para).
+        if ($conversa->status !== 'equipe' || $conversa->assigned_user_id !== $user->id) {
+            $conversa->update(['status' => 'equipe', 'assigned_user_id' => $user->id]);
+        }
+
+        WhatsappMessage::create([
+            'whatsapp_conversation_id' => $conversa->id,
+            'direction' => 'out',
+            'author' => 'equipe',
+            'user_id' => $user->id,
+            'body' => $data['body'],
+            'delivery' => config('whatsapp.connected') ? 'enviada' : 'local',
+        ]);
+        $conversa->update(['last_message_at' => now()]);
+
+        return $this->voltar($conversa, config('whatsapp.connected') ? null : 'Mensagem gravada. Ela será enviada quando o WhatsApp estiver conectado.');
+    }
+
+    /** Nota interna: só a equipe vê; nunca vai para o cliente. */
+    public function nota(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
+
+        WhatsappMessage::create([
+            'whatsapp_conversation_id' => $conversa->id,
+            'direction' => 'int',
+            'author' => 'nota',
+            'user_id' => $request->user()->id,
+            'body' => $data['body'],
+        ]);
+
+        return $this->voltar($conversa, 'Nota interna adicionada.');
+    }
+
+    /** Vincula o número a um cliente do GLPI (quando não foi reconhecido sozinho). */
+    public function vincular(Request $request, WhatsappConversation $conversa, GlpiDirectoryRepositoryInterface $dir): RedirectResponse
+    {
+        $data = $request->validate(['glpi_user_id' => ['required', 'integer']]);
+        $cliente = $dir->users()->firstWhere('id', (int) $data['glpi_user_id']);
+        abort_if($cliente === null, 422, 'Cliente não encontrado no GLPI.');
+
+        $conversa->update([
+            'glpi_user_id' => $cliente['id'],
+            'glpi_user_name' => $cliente['name'],
+            'glpi_entity' => $cliente['entity'] ?? null,
+        ]);
+        $this->sistema($conversa, 'Contato vinculado ao cliente '.$cliente['name'].' por '.$request->user()->name.'.');
+        AuditLog::record('whatsapp.vincular', "Vinculou o WhatsApp {$conversa->phone} ao cliente {$cliente['name']} (GLPI #{$cliente['id']})");
+
+        return $this->voltar($conversa, 'Contato vinculado a '.$cliente['name'].'.');
+    }
+
+    /** Abre a tela de novo chamado já preenchida com o cliente e o resumo das últimas mensagens. */
+    public function abrirChamado(WhatsappConversation $conversa): RedirectResponse
+    {
+        $ultimas = $conversa->messages()->where('author', 'cliente')->latest('id')->limit(6)->get()->reverse();
+        $descricao = "Recebido pelo WhatsApp ({$conversa->formattedPhone()}):\n\n"
+            .$ultimas->map(fn ($m) => '• '.Str::limit((string) $m->body, 300))->implode("\n");
+        $titulo = Str::limit((string) optional($ultimas->last())->body, 80, '…') ?: 'Atendimento via WhatsApp';
+
+        return redirect()->route('tickets.create', array_filter([
+            'titulo' => $titulo,
+            'descricao' => $descricao,
+            'solicitante' => $conversa->glpi_user_id,
+        ]));
+    }
+
+    // ------------------------------------------------------------------
+
+    private function sistema(WhatsappConversation $conversa, string $texto): void
+    {
+        WhatsappMessage::create([
+            'whatsapp_conversation_id' => $conversa->id,
+            'direction' => 'int',
+            'author' => 'sistema',
+            'body' => $texto,
+        ]);
+    }
+
+    private function voltar(WhatsappConversation $conversa, ?string $status): RedirectResponse
+    {
+        $r = redirect()->route('whatsapp.index', ['c' => $conversa->id] + request()->only('f', 'q'));
+
+        return $status ? $r->with('status', $status) : $r;
+    }
+
+    /** Últimos chamados do cliente vinculado (GLPI fora = lista vazia). */
+    private function chamadosDoCliente(WhatsappConversation $c, GlpiTicketRepositoryInterface $tickets): Collection
+    {
+        if (! $c->glpi_user_id) {
+            return collect();
+        }
+        try {
+            return $tickets->all(['requester_glpi_id' => (int) $c->glpi_user_id])
+                ->sortByDesc(fn ($t) => $t->createdAt->getTimestamp())->take(5)->values();
+        } catch (\Throwable) {
+            return collect();
+        }
+    }
+
+    /** Clientes do GLPI (sem a equipe) para vincular o número. */
+    private function clientes(GlpiDirectoryRepositoryInterface $dir): Collection
+    {
+        try {
+            return $dir->users()
+                ->reject(fn (array $u) => UserRole::fromGlpiProfile((string) ($u['profile'] ?? ''))->isStaff())
+                ->map(fn (array $u) => ['id' => (int) $u['id'], 'name' => $u['name'], 'entity' => $u['entity'] ?? null])
+                ->unique('id')->sortBy('name')->values();
+        } catch (\Throwable) {
+            return collect();
+        }
+    }
+}

@@ -1,0 +1,61 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\User;
+use App\Models\WhatsappConversation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** CRM do WhatsApp (sem conexão): acesso, resposta gravada localmente, nota interna e assumir/devolver. */
+class WhatsappCrmTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function conversa(array $extra = []): WhatsappConversation
+    {
+        return WhatsappConversation::create(array_merge([
+            'phone' => '5561999990000', 'contact_name' => 'Cliente Teste', 'status' => 'aguardando',
+            'unread' => 2, 'last_message_at' => now(),
+        ], $extra));
+    }
+
+    public function test_equipe_ve_a_tela_e_cliente_nao(): void
+    {
+        $c = $this->conversa();
+        $gestor = User::factory()->create(['role' => UserRole::Gestor]);
+        $cliente = User::factory()->create(['role' => UserRole::Cliente]);
+
+        $this->actingAs($gestor)->get('/whatsapp?c='.$c->id)->assertOk()->assertSee('Cliente Teste');
+        $this->assertSame(0, $c->fresh()->unread);
+        $this->actingAs($cliente)->get('/whatsapp')->assertForbidden();
+    }
+
+    public function test_resposta_da_equipe_fica_gravada_e_assume_a_conversa(): void
+    {
+        $c = $this->conversa();
+        $gestor = User::factory()->create(['role' => UserRole::Gestor]);
+
+        $this->actingAs($gestor)->post('/whatsapp/'.$c->id.'/enviar', ['body' => 'Olá, já estamos vendo.'])->assertRedirect();
+
+        $c->refresh();
+        $this->assertSame('equipe', $c->status);
+        $this->assertSame($gestor->id, $c->assigned_user_id);
+        $msg = $c->messages()->where('author', 'equipe')->first();
+        $this->assertSame('local', $msg->delivery); // sem conexão: não enviada
+    }
+
+    public function test_nota_interna_e_devolver_ao_assistente(): void
+    {
+        $c = $this->conversa(['status' => 'equipe']);
+        $gestor = User::factory()->create(['role' => UserRole::Gestor]);
+
+        $this->actingAs($gestor)->post('/whatsapp/'.$c->id.'/nota', ['body' => 'Cliente VIP'])->assertRedirect();
+        $this->assertSame('int', $c->messages()->where('author', 'nota')->first()->direction);
+
+        $this->actingAs($gestor)->post('/whatsapp/'.$c->id.'/devolver')->assertRedirect();
+        $this->assertSame('assistente', $c->fresh()->status);
+        $this->assertNull($c->fresh()->assigned_user_id);
+    }
+}

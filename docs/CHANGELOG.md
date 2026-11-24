@@ -2,6 +2,13 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-11-24 — CRM do WhatsApp (estrutura, sem conexão)
+- **Tela WhatsApp** (`/whatsapp`, equipe; menu Atendimento): lista de conversas com busca e filtros (Abertas, Aguardando, Minhas, Assistente, Equipe, Encerradas), conversa no estilo WhatsApp e ficha do contato (cliente/loja no GLPI, chamados recentes).
+- **Ações da equipe:** Assumir (o assistente para), Devolver ao assistente, Encerrar/Reabrir, Responder, **Nota interna** (só a equipe vê), **Vincular** número a um cliente do GLPI (auditado) e **Abrir chamado da conversa** (tela de novo chamado já com cliente, título e resumo das mensagens; `tickets/create` aceita `?solicitante=`).
+- **Sem conexão nesta etapa:** respostas ficam gravadas com `delivery=local` (ícone de relógio) e saem quando a Evolution API for ligada (`WHATSAPP_CONNECTED`, `config/whatsapp.php`).
+- Tabelas `whatsapp_conversations` / `whatsapp_messages`; models `WhatsappConversation` / `WhatsappMessage`; `WhatsappController`; dados de demonstração só local (`php artisan db:seed --class=WhatsappDemoSeeder`); testes em `tests/Feature/WhatsappCrmTest.php`.
+- SDK oficial `anthropic-ai/sdk` adicionado (para o assistente, próxima etapa; ainda não usado).
+
 ## 2026-10-20 (2) — Melhorias visuais
 - **Menu lateral em seções** (gestor): Atendimento (Painel, Chamados, Agenda), Gestão (Dashboards, Relatórios, Inventário), Cadastros (Clientes, Base de conhecimento, Técnicos) e Sistema (Auditoria, Configurações); campo `group` em `UserRole::menu()`. Logo e itens levemente compactados para tudo caber sem rolagem em ~800 px de altura; recolhido, as seções viram linhas divisórias.
 - **Cabeçalho padrão** (`components/page-header`) em todas as telas de módulo: ícone da marca, título, subtítulo e ações.

@@ -70,13 +70,13 @@
                                     <option value="">— eu mesmo ({{ auth()->user()->name }}) —</option>
                                     @foreach ($clients as $c)
                                         <option value="{{ $c['id'] }}" data-name="{{ $c['name'] }}"
-                                            @selected((string) old('requester_glpi_id') === (string) $c['id'])>
+                                            @selected((string) old('requester_glpi_id', request('solicitante')) === (string) $c['id'])>
                                             {{ $c['name'] }}@if ($c['entity']) — {{ $c['entity'] }}@endif
                                         </option>
                                     @endforeach
                                 </select>
-                                <input type="hidden" name="requester_glpi_id" id="requester_glpi_id" value="{{ old('requester_glpi_id') }}">
-                                <input type="hidden" name="requester_name" id="requester_name" value="{{ old('requester_name') }}">
+                                <input type="hidden" name="requester_glpi_id" id="requester_glpi_id" value="{{ old('requester_glpi_id', request('solicitante')) }}">
+                                <input type="hidden" name="requester_name" id="requester_name" value="{{ old('requester_name', optional(collect($clients)->firstWhere('id', (int) request('solicitante')))['name'] ?? '') }}">
                                 <div class="form-text">Em nome de quem o chamado é aberto. Vazio = você.</div>
                             </div>
                             <div class="col-md-6 mb-2">

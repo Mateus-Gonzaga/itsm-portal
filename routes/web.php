@@ -28,6 +28,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/notificacoes', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notificacoes/ler', [NotificationController::class, 'markRead'])->name('notifications.read');
 
+    // CRM do WhatsApp (equipe). Sem conexão nesta etapa: respostas ficam gravadas no portal.
+    Route::middleware('role:tecnico,gestor')->prefix('whatsapp')->name('whatsapp.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\WhatsappController::class, 'index'])->name('index');
+        Route::middleware('throttle:120,1')->group(function () {
+            Route::post('/{conversa}/assumir', [\App\Http\Controllers\WhatsappController::class, 'assumir'])->name('assumir');
+            Route::post('/{conversa}/devolver', [\App\Http\Controllers\WhatsappController::class, 'devolver'])->name('devolver');
+            Route::post('/{conversa}/encerrar', [\App\Http\Controllers\WhatsappController::class, 'encerrar'])->name('encerrar');
+            Route::post('/{conversa}/reabrir', [\App\Http\Controllers\WhatsappController::class, 'reabrir'])->name('reabrir');
+            Route::post('/{conversa}/enviar', [\App\Http\Controllers\WhatsappController::class, 'enviar'])->name('enviar');
+            Route::post('/{conversa}/nota', [\App\Http\Controllers\WhatsappController::class, 'nota'])->name('nota');
+            Route::post('/{conversa}/vincular', [\App\Http\Controllers\WhatsappController::class, 'vincular'])->name('vincular');
+            Route::get('/{conversa}/abrir-chamado', [\App\Http\Controllers\WhatsappController::class, 'abrirChamado'])->name('chamado');
+        });
+    });
+
     // Busca global (Ctrl+K) da equipe: chamados, clientes, equipamentos e telas.
     Route::get('/busca', \App\Http\Controllers\SearchController::class)->middleware(['role:tecnico,gestor', 'throttle:120,1'])->name('search');
 
