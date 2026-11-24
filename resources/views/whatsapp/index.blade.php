@@ -13,14 +13,7 @@
     $link = fn (array $extra = []) => route('whatsapp.index', array_filter(array_merge(['f' => $filtro !== 'todas' ? $filtro : null, 'q' => $q ?: null], $extra), fn ($v) => $v !== null && $v !== ''));
 @endphp
 
-<x-page-header icon="bi-whatsapp" title="WhatsApp"
-    subtitle="Conversas com clientes: o assistente atende e a equipe assume quando precisa.">
-    @if ($conectado)
-        <span class="wa-conn ok"><i class="bi bi-circle-fill"></i> Conectado</span>
-    @else
-        <span class="wa-conn" title="As respostas ficam gravadas no portal e serão enviadas quando o número estiver conectado."><i class="bi bi-circle"></i> WhatsApp não conectado</span>
-    @endif
-</x-page-header>
+@include('whatsapp.partials.topo', ['aba' => 'conversas'])
 
 <div class="wa {{ $atual ? 'wa-has-chat' : '' }}">
     {{-- ===================== Lista de conversas ===================== --}}
@@ -236,10 +229,7 @@
 </div>
 
 <style>
-    .wa-conn { display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:600; color:var(--muted-c); background:var(--surface); border:1px solid var(--border-c); border-radius:999px; padding:5px 12px; }
-    .wa-conn i { font-size:.6rem; color:#94a3b8; }
-    .wa-conn.ok i { color:#22c55e; }
-    .wa { display:grid; grid-template-columns:340px minmax(0,1fr) 300px; gap:16px; height:calc(100vh - var(--topbar-h) - 150px); min-height:520px; }
+    .wa { display:grid; grid-template-columns:340px minmax(0,1fr) 300px; gap:16px; height:calc(100vh - var(--topbar-h) - 195px); min-height:520px; }
     .wa > .card { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
     @media (max-width:1399.98px) { .wa { grid-template-columns:320px minmax(0,1fr); } .wa-contact { display:none !important; } }
     @media (max-width:991.98px) {

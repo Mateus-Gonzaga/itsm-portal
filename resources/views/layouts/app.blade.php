@@ -42,7 +42,7 @@
                         @php $grupoAtual = $item['group']; @endphp
                         <div class="nav-group {{ $loop->first ? 'first' : '' }}" role="presentation">{{ $grupoAtual }}</div>
                     @endif
-                    <a class="nav-link {{ request()->routeIs($item['route']) ? 'active' : '' }}" href="{{ route($item['route']) }}" data-label="{{ $item['label'] }}">
+                    <a class="nav-link {{ request()->routeIs($item['active'] ?? $item['route']) ? 'active' : '' }}" href="{{ route($item['route']) }}" data-label="{{ $item['label'] }}">
                         <i class="bi {{ $item['icon'] }}"></i> <span class="label">{{ $item['label'] }}</span>
                     </a>
                 @endforeach

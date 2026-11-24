@@ -46,6 +46,24 @@ class WhatsappCrmTest extends TestCase
         $this->assertSame('local', $msg->delivery); // sem conexão: não enviada
     }
 
+    public function test_aba_contatos_lista_filtra_e_edita(): void
+    {
+        $c = $this->conversa(['contact_name' => 'Fulano da Loja']);
+        $this->conversa(['phone' => '5561988887777', 'contact_name' => 'Outro', 'glpi_user_id' => 7, 'glpi_user_name' => 'Cliente Sete']);
+        $gestor = User::factory()->create(['role' => UserRole::Gestor]);
+
+        $this->actingAs($gestor)->get('/whatsapp/contatos')->assertOk()->assertSee('Fulano da Loja')->assertSee('Cliente Sete');
+        $this->actingAs($gestor)->get('/whatsapp/contatos?v=nao')->assertOk()->assertSee('Fulano da Loja')->assertDontSee('Cliente Sete');
+
+        $this->actingAs($gestor)->put('/whatsapp/contatos/'.$c->id, ['contact_name' => 'Ana Gerente', 'glpi_user_id' => ''])
+            ->assertRedirect();
+        $this->assertSame('Ana Gerente', $c->fresh()->contact_name);
+        $this->assertNull($c->fresh()->glpi_user_id);
+
+        $cliente = User::factory()->create(['role' => UserRole::Cliente]);
+        $this->actingAs($cliente)->get('/whatsapp/contatos')->assertForbidden();
+    }
+
     public function test_nota_interna_e_devolver_ao_assistente(): void
     {
         $c = $this->conversa(['status' => 'equipe']);

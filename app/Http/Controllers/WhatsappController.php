@@ -76,6 +76,68 @@ class WhatsappController extends Controller
         ]);
     }
 
+    /** Aba Contatos: todos os números que já falaram com a FL, com o cliente do GLPI. */
+    public function contatos(Request $request, GlpiDirectoryRepositoryInterface $dir): View
+    {
+        $q = trim((string) $request->query('q', ''));
+        $vinculo = in_array($request->query('v'), ['sim', 'nao'], true) ? $request->query('v') : '';
+
+        $contatos = WhatsappConversation::query()
+            ->withCount(['messages as mensagens_count' => fn ($m) => $m->where('direction', '!=', 'int')])
+            ->when($vinculo === 'sim', fn ($b) => $b->whereNotNull('glpi_user_id'))
+            ->when($vinculo === 'nao', fn ($b) => $b->whereNull('glpi_user_id'))
+            ->when($q !== '', function ($b) use ($q) {
+                $like = '%'.mb_strtolower($q).'%';
+                $digits = preg_replace('/\D/', '', $q);
+                $b->where(function ($w) use ($like, $digits) {
+                    $w->whereRaw('lower(coalesce(contact_name, \'\')) like ?', [$like])
+                        ->orWhereRaw('lower(coalesce(glpi_user_name, \'\')) like ?', [$like])
+                        ->orWhereRaw('lower(coalesce(glpi_entity, \'\')) like ?', [$like]);
+                    if ($digits !== '') {
+                        $w->orWhere('phone', 'like', '%'.$digits.'%');
+                    }
+                });
+            })
+            ->orderByDesc('last_message_at')
+            ->paginate(25)->withQueryString();
+
+        return view('whatsapp.contatos', [
+            'contatos' => $contatos,
+            'q' => $q,
+            'vinculo' => $vinculo,
+            'total' => WhatsappConversation::count(),
+            'semVinculo' => WhatsappConversation::whereNull('glpi_user_id')->count(),
+            'clientes' => $this->clientes($dir),
+            'conectado' => (bool) config('whatsapp.connected'),
+        ]);
+    }
+
+    /** Edita o contato: nome e cliente do GLPI (vazio = desvincular). */
+    public function atualizarContato(Request $request, WhatsappConversation $conversa, GlpiDirectoryRepositoryInterface $dir): RedirectResponse
+    {
+        $data = $request->validate([
+            'contact_name' => ['nullable', 'string', 'max:120'],
+            'glpi_user_id' => ['nullable', 'integer'],
+        ]);
+
+        $campos = ['contact_name' => $data['contact_name'] ?? null];
+        if (empty($data['glpi_user_id'])) {
+            $campos += ['glpi_user_id' => null, 'glpi_user_name' => null, 'glpi_entity' => null];
+        } elseif ((int) $data['glpi_user_id'] !== (int) $conversa->glpi_user_id) {
+            $cliente = $dir->users()->firstWhere('id', (int) $data['glpi_user_id']);
+            abort_if($cliente === null, 422, 'Cliente não encontrado no GLPI.');
+            $campos += ['glpi_user_id' => $cliente['id'], 'glpi_user_name' => $cliente['name'], 'glpi_entity' => $cliente['entity'] ?? null];
+        }
+
+        $antes = $conversa->glpi_user_name;
+        $conversa->update($campos);
+        if (array_key_exists('glpi_user_id', $campos) && $antes !== $conversa->glpi_user_name) {
+            AuditLog::record('whatsapp.vincular', "Contato WhatsApp {$conversa->phone}: cliente ".($antes ?: '—').' → '.($conversa->glpi_user_name ?: '—'));
+        }
+
+        return redirect()->route('whatsapp.contatos', $request->only('q', 'v', 'page'))->with('status', 'Contato atualizado.');
+    }
+
     /** Equipe assume a conversa: o assistente para de responder nela. */
     public function assumir(Request $request, WhatsappConversation $conversa): RedirectResponse
     {

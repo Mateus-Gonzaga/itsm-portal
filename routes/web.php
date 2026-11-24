@@ -31,6 +31,8 @@ Route::middleware('auth')->group(function () {
     // CRM do WhatsApp (equipe). Sem conexão nesta etapa: respostas ficam gravadas no portal.
     Route::middleware('role:tecnico,gestor')->prefix('whatsapp')->name('whatsapp.')->group(function () {
         Route::get('/', [\App\Http\Controllers\WhatsappController::class, 'index'])->name('index');
+        Route::get('/contatos', [\App\Http\Controllers\WhatsappController::class, 'contatos'])->name('contatos');
+        Route::put('/contatos/{conversa}', [\App\Http\Controllers\WhatsappController::class, 'atualizarContato'])->middleware('throttle:60,1')->name('contatos.update');
         Route::middleware('throttle:120,1')->group(function () {
             Route::post('/{conversa}/assumir', [\App\Http\Controllers\WhatsappController::class, 'assumir'])->name('assumir');
             Route::post('/{conversa}/devolver', [\App\Http\Controllers\WhatsappController::class, 'devolver'])->name('devolver');
