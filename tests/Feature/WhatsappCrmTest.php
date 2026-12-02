@@ -13,6 +13,12 @@ class WhatsappCrmTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['whatsapp.connected' => false]); // estes testes cobrem o modo sem envio
+    }
+
     private function conversa(array $extra = []): WhatsappConversation
     {
         return WhatsappConversation::create(array_merge([

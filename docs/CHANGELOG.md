@@ -2,6 +2,14 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-01 — WhatsApp conectado pela Evolution API (local)
+- **Evolution API v2.3.4** no `compose.yaml` local (porta 8085, banco `evolution` no PostgreSQL do portal, Redis e telemetria desligados).
+- **Aba Conexão** (`/whatsapp/conexao`): estado real do número, **QR Code** (renova a cada 40 s e detecta a leitura), desconectar (gestor). Cabeçalho mostra o estado real (Conectado / desconectado / envio desligado).
+- **Recebimento** pelo webhook `POST /webhooks/whatsapp/{token}` (`WhatsappWebhookController` + `App\Services\Whatsapp\Recebimento`): mensagens do cliente viram conversa (sem duplicar), respostas feitas pelo celular da FL entram como "equipe", grupos/status ignorados, conversa encerrada reabre quando o cliente volta, status de entrega/leitura (✓ / ✓✓ / lida).
+- **Envio** das respostas da equipe pela Evolution (`App\Services\Whatsapp\EvolutionClient`); falha fica marcada com botão **reenviar**.
+- Tela de conversas **se atualiza sozinha** (a cada 8 s, sem recarregar se alguém estiver digitando).
+- Novas variáveis documentadas em `.env.example` / `.env.prod.example` (`WHATSAPP_*`, `EVOLUTION_*`). Testes: `tests/Feature/WhatsappWebhookTest.php`.
+
 ## 2026-11-24 — CRM do WhatsApp (estrutura, sem conexão)
 - **Tela WhatsApp** (`/whatsapp`, equipe; menu Atendimento): lista de conversas com busca e filtros (Abertas, Aguardando, Minhas, Assistente, Equipe, Encerradas), conversa no estilo WhatsApp e ficha do contato (cliente/loja no GLPI, chamados recentes).
 - **Ações da equipe:** Assumir (o assistente para), Devolver ao assistente, Encerrar/Reabrir, Responder, **Nota interna** (só a equipe vê), **Vincular** número a um cliente do GLPI (auditado) e **Abrir chamado da conversa** (tela de novo chamado já com cliente, título e resumo das mensagens; `tickets/create` aceita `?solicitante=`).

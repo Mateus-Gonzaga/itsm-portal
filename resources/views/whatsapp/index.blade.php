@@ -132,7 +132,9 @@
                                 {{ $m->created_at->format('H:i') }}
                                 @if ($m->direction === 'out')
                                     @if ($m->delivery === 'local')<i class="bi bi-clock" title="Não enviada: WhatsApp não conectado"></i>
-                                    @elseif ($m->delivery === 'falhou')<i class="bi bi-exclamation-circle text-danger" title="Falhou ao enviar"></i>
+                                    @elseif ($m->delivery === 'falhou')
+                                        <i class="bi bi-exclamation-circle text-danger" title="Falhou ao enviar"></i>
+                                        <form method="POST" action="{{ route('whatsapp.reenviar', $m) }}" class="d-inline">@csrf<button class="btn btn-link btn-sm p-0 text-danger" style="font-size:.7rem">reenviar</button></form>
                                     @elseif ($m->delivery === 'lida')<i class="bi bi-check2-all text-info" title="Lida"></i>
                                     @elseif ($m->delivery === 'entregue')<i class="bi bi-check2-all" title="Entregue"></i>
                                     @else<i class="bi bi-check2" title="Enviada"></i>@endif
@@ -318,6 +320,24 @@
 (function () {
     var box = document.getElementById('waMessages');
     if (box) box.scrollTop = box.scrollHeight;
+
+    // Atualização automática: confere a cada 8 s se chegou algo novo e recarrega,
+    // a menos que alguém esteja digitando (para não perder o texto).
+    var marca = null;
+    function digitando() {
+        return Array.from(document.querySelectorAll('.wa-form textarea, .wa-search input'))
+            .some(function (el) { return el.value.trim() !== '' || el === document.activeElement; });
+    }
+    setInterval(function () {
+        if (document.hidden) return;
+        fetch("{{ route('whatsapp.atualizacoes') }}", { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d) return;
+                if (marca !== null && d.marca !== marca && !digitando()) { location.reload(); }
+                marca = d.marca;
+            }).catch(function () {});
+    }, 8000);
 
     // Abas Responder / Nota interna
     document.querySelectorAll('[data-wa-tab]').forEach(function (t) {

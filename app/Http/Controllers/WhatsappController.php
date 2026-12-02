@@ -8,6 +8,8 @@ use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
 use App\Repositories\Glpi\GlpiDirectoryRepositoryInterface;
 use App\Repositories\Glpi\GlpiTicketRepositoryInterface;
+use App\Services\Whatsapp\EvolutionClient;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -173,7 +175,7 @@ class WhatsappController extends Controller
     }
 
     /** Resposta da equipe ao cliente. Sem conexão, fica gravada como "não enviada". */
-    public function enviar(Request $request, WhatsappConversation $conversa): RedirectResponse
+    public function enviar(Request $request, WhatsappConversation $conversa, EvolutionClient $evolution): RedirectResponse
     {
         $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
         $user = $request->user();
@@ -183,17 +185,97 @@ class WhatsappController extends Controller
             $conversa->update(['status' => 'equipe', 'assigned_user_id' => $user->id]);
         }
 
-        WhatsappMessage::create([
+        $msg = WhatsappMessage::create([
             'whatsapp_conversation_id' => $conversa->id,
             'direction' => 'out',
             'author' => 'equipe',
             'user_id' => $user->id,
             'body' => $data['body'],
-            'delivery' => config('whatsapp.connected') ? 'enviada' : 'local',
+            'delivery' => 'local',
         ]);
         $conversa->update(['last_message_at' => now()]);
 
-        return $this->voltar($conversa, config('whatsapp.connected') ? null : 'Mensagem gravada. Ela será enviada quando o WhatsApp estiver conectado.');
+        if (! config('whatsapp.connected')) {
+            return $this->voltar($conversa, 'Mensagem gravada. Ela será enviada quando o WhatsApp estiver conectado.');
+        }
+
+        // Envia pela Evolution; o status de entrega/leitura chega depois pelo webhook.
+        try {
+            $waId = $evolution->sendText($conversa->phone, $data['body']);
+            $msg->update(['delivery' => 'enviada', 'wa_message_id' => $waId ?: null]);
+
+            return $this->voltar($conversa, null);
+        } catch (\Throwable $e) {
+            $msg->update(['delivery' => 'falhou', 'meta' => ['erro' => Str::limit($e->getMessage(), 300)]]);
+
+            return redirect()->route('whatsapp.index', ['c' => $conversa->id] + request()->only('f', 'q'))
+                ->with('error', 'Não foi possível enviar pelo WhatsApp. Verifique a conexão na aba Conexão.');
+        }
+    }
+
+    /** Tenta reenviar uma mensagem que falhou. */
+    public function reenviar(WhatsappMessage $mensagem, EvolutionClient $evolution): RedirectResponse
+    {
+        abort_unless($mensagem->direction === 'out' && in_array($mensagem->delivery, ['falhou', 'local'], true), 422);
+        $conversa = $mensagem->conversation;
+        try {
+            $waId = $evolution->sendText($conversa->phone, (string) $mensagem->body);
+            $mensagem->update(['delivery' => 'enviada', 'wa_message_id' => $waId ?: null]);
+
+            return $this->voltar($conversa, 'Mensagem reenviada.');
+        } catch (\Throwable) {
+            return redirect()->route('whatsapp.index', ['c' => $conversa->id])->with('error', 'Ainda não foi possível enviar. Verifique a conexão.');
+        }
+    }
+
+    /** Aba Conexão: estado do número e QR Code. */
+    public function conexao(EvolutionClient $evolution): View
+    {
+        return view('whatsapp.conexao', [
+            'configurada' => $evolution->configured(),
+            'estado' => $evolution->configured() ? $evolution->state() : 'nao-configurada',
+            'conectado' => (bool) config('whatsapp.connected'),
+            'numero' => (string) config('whatsapp.numero'),
+        ]);
+    }
+
+    /** Estado atual (consultado pela tela a cada poucos segundos enquanto o QR está aberto). */
+    public function conexaoEstado(EvolutionClient $evolution): JsonResponse
+    {
+        return response()->json(['estado' => $evolution->configured() ? $evolution->state() : 'nao-configurada']);
+    }
+
+    /** Gera o QR Code (cria a instância e registra o webhook, se preciso). */
+    public function conexaoQr(EvolutionClient $evolution): JsonResponse
+    {
+        try {
+            $qr = $evolution->connect();
+            AuditLog::record('whatsapp.conectar', 'Gerou QR Code para conectar o WhatsApp');
+
+            return response()->json(['ok' => true, 'qr' => $qr['base64'], 'estado' => $evolution->state()]);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'erro' => 'Não foi possível falar com a Evolution API: '.Str::limit($e->getMessage(), 200)], 502);
+        }
+    }
+
+    public function conexaoSair(EvolutionClient $evolution): RedirectResponse
+    {
+        try {
+            $evolution->logout();
+            AuditLog::record('whatsapp.desconectar', 'Desconectou o WhatsApp do portal');
+
+            return redirect()->route('whatsapp.conexao')->with('status', 'WhatsApp desconectado do portal.');
+        } catch (\Throwable) {
+            return redirect()->route('whatsapp.conexao')->with('error', 'Não foi possível desconectar agora.');
+        }
+    }
+
+    /** Marca de "algo mudou" para a tela se atualizar sozinha (sem WebSocket). */
+    public function atualizacoes(): JsonResponse
+    {
+        return response()->json([
+            'marca' => (int) WhatsappMessage::max('id').'-'.(string) WhatsappConversation::max('updated_at'),
+        ]);
     }
 
     /** Nota interna: só a equipe vê; nunca vai para o cliente. */

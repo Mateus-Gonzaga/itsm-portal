@@ -2,27 +2,31 @@
 
 /*
 |--------------------------------------------------------------------------
-| Atendimento por WhatsApp (CRM)
+| Atendimento por WhatsApp (CRM + Evolution API)
 |--------------------------------------------------------------------------
-| Etapa atual: telas e estrutura, SEM conexão com o WhatsApp. As mensagens da
-| equipe ficam gravadas no portal como "não enviadas" até a Evolution API ser
-| ligada (WHATSAPP_CONNECTED=true + dados abaixo).
+| WHATSAPP_CONNECTED=false: o CRM funciona sem enviar nada (respostas ficam
+| gravadas como "não enviadas"). true: envia e recebe pela Evolution API.
 */
 
 return [
-    // Liga o envio/recebimento real pela Evolution API (próxima etapa).
     'connected' => filter_var(env('WHATSAPP_CONNECTED', false), FILTER_VALIDATE_BOOLEAN),
 
     'evolution' => [
-        'url' => rtrim((string) env('EVOLUTION_URL', ''), '/'),
+        'url' => rtrim((string) env('EVOLUTION_URL', ''), '/'), // vista de dentro do contêiner do portal
+        'api_key' => env('EVOLUTION_API_KEY', ''),               // só no .env
         'instance' => env('EVOLUTION_INSTANCE', 'fourline'),
-        // A chave (EVOLUTION_API_KEY) fica só no .env.
+        'timeout' => (int) env('EVOLUTION_TIMEOUT', 15),
     ],
 
-    // Número da FL exibido na tela de conexão.
+    // Segredo no caminho do webhook: /webhooks/whatsapp/{token}. Vazio = webhook desligado (404).
+    'webhook_token' => env('WHATSAPP_WEBHOOK_TOKEN', ''),
+    // Endereço que a Evolution usa para chamar o portal (rede interna do Docker).
+    'webhook_base' => rtrim((string) env('WHATSAPP_WEBHOOK_BASE', 'http://laravel.test'), '/'),
+
+    // Número da FL (só exibição), com DDI: 5561999990000.
     'numero' => env('WHATSAPP_NUMERO', ''),
 
-    // Horário de atendimento humano (o assistente avisará fora do expediente).
+    // Horário de atendimento humano.
     'horario' => env('WHATSAPP_HORARIO', 'segunda a sexta, das 8h às 18h'),
 
     // Situações de uma conversa.

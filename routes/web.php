@@ -21,6 +21,10 @@ Route::get('/', fn () => redirect()->route('dashboard'));
 // Saúde do portal para o Zabbix (protegida por token; ver HealthController).
 Route::get('/saude', \App\Http\Controllers\HealthController::class)->middleware('throttle:30,1')->name('health');
 
+// Webhook da Evolution API (WhatsApp). Sem login: protegido pelo token no caminho (404 se errado).
+Route::post('/webhooks/whatsapp/{token}', \App\Http\Controllers\WhatsappWebhookController::class)
+    ->where('token', '[A-Za-z0-9]{16,128}')->middleware('throttle:600,1')->name('whatsapp.webhook');
+
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -28,9 +32,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/notificacoes', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notificacoes/ler', [NotificationController::class, 'markRead'])->name('notifications.read');
 
-    // CRM do WhatsApp (equipe). Sem conexão nesta etapa: respostas ficam gravadas no portal.
+    // CRM do WhatsApp (equipe). Com WHATSAPP_CONNECTED=false as respostas ficam gravadas no portal.
     Route::middleware('role:tecnico,gestor')->prefix('whatsapp')->name('whatsapp.')->group(function () {
         Route::get('/', [\App\Http\Controllers\WhatsappController::class, 'index'])->name('index');
+        Route::get('/atualizacoes', [\App\Http\Controllers\WhatsappController::class, 'atualizacoes'])->middleware('throttle:240,1')->name('atualizacoes');
+        Route::get('/conexao', [\App\Http\Controllers\WhatsappController::class, 'conexao'])->name('conexao');
+        Route::get('/conexao/estado', [\App\Http\Controllers\WhatsappController::class, 'conexaoEstado'])->middleware('throttle:120,1')->name('conexao.estado');
+        Route::post('/conexao/qr', [\App\Http\Controllers\WhatsappController::class, 'conexaoQr'])->middleware(['role:gestor', 'throttle:20,1'])->name('conexao.qr');
+        Route::post('/conexao/sair', [\App\Http\Controllers\WhatsappController::class, 'conexaoSair'])->middleware(['role:gestor', 'throttle:10,1'])->name('conexao.sair');
+        Route::post('/mensagens/{mensagem}/reenviar', [\App\Http\Controllers\WhatsappController::class, 'reenviar'])->middleware('throttle:30,1')->name('reenviar');
         Route::get('/contatos', [\App\Http\Controllers\WhatsappController::class, 'contatos'])->name('contatos');
         Route::put('/contatos/{conversa}', [\App\Http\Controllers\WhatsappController::class, 'atualizarContato'])->middleware('throttle:60,1')->name('contatos.update');
         Route::middleware('throttle:120,1')->group(function () {

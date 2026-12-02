@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
+        // Webhook da Evolution API: chamado por máquina, sem sessão (protegido por token).
+        $middleware->validateCsrfTokens(except: ['webhooks/whatsapp/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Erros inesperados também viram aviso por e-mail para a equipe

@@ -48,9 +48,36 @@ services:
                 - '${DB_USERNAME}'
             retries: 3
             timeout: 5s
+    # WhatsApp (Evolution API) — só no ambiente local de testes; produção terá compose próprio.
+    evolution:
+        image: 'evoapicloud/evolution-api:v2.3.4'
+        ports:
+            - '${EVOLUTION_PORT:-8085}:8080'
+        environment:
+            SERVER_URL: 'http://localhost:${EVOLUTION_PORT:-8085}'
+            AUTHENTICATION_API_KEY: '${EVOLUTION_API_KEY}'
+            LANGUAGE: 'pt-BR'
+            DEL_INSTANCE: 'false'
+            DATABASE_PROVIDER: 'postgresql'
+            DATABASE_CONNECTION_URI: 'postgresql://${DB_USERNAME}:${DB_PASSWORD:-secret}@pgsql:5432/evolution'
+            DATABASE_CONNECTION_CLIENT_NAME: 'fourline_portal'
+            DATABASE_SAVE_DATA_HISTORIC: 'false'
+            CACHE_REDIS_ENABLED: 'false'
+            CACHE_LOCAL_ENABLED: 'true'
+            CONFIG_SESSION_PHONE_CLIENT: 'FOURLINE Portal'
+            CONFIG_SESSION_PHONE_NAME: 'Chrome'
+            TELEMETRY_ENABLED: 'false'
+        volumes:
+            - 'evolution-instances:/evolution/instances'
+        networks:
+            - sail
+        depends_on:
+            - pgsql
 networks:
     sail:
         driver: bridge
 volumes:
     sail-pgsql:
+        driver: local
+    evolution-instances:
         driver: local

@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Services\Whatsapp;
+
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * Cliente da Evolution API v2 (WhatsApp não oficial, via Baileys).
+ * Endpoints validados na v2.3.4: instance/create, instance/connect,
+ * instance/connectionState, instance/logout, message/sendText, webhook/set.
+ */
+class EvolutionClient
+{
+    public function configured(): bool
+    {
+        return config('whatsapp.evolution.url') !== '' && (string) config('whatsapp.evolution.api_key') !== '';
+    }
+
+    private function http(): PendingRequest
+    {
+        if (! $this->configured()) {
+            throw new RuntimeException('Evolution API não configurada (EVOLUTION_URL / EVOLUTION_API_KEY).');
+        }
+
+        return Http::baseUrl(config('whatsapp.evolution.url'))
+            ->withHeaders(['apikey' => (string) config('whatsapp.evolution.api_key')])
+            ->acceptJson()
+            ->timeout((int) config('whatsapp.evolution.timeout', 15));
+    }
+
+    private function instance(): string
+    {
+        return rawurlencode((string) config('whatsapp.evolution.instance'));
+    }
+
+    public function webhookUrl(): string
+    {
+        return config('whatsapp.webhook_base').'/webhooks/whatsapp/'.config('whatsapp.webhook_token');
+    }
+
+    /** @return string open | connecting | close | inexistente | erro */
+    public function state(): string
+    {
+        try {
+            $r = $this->http()->get('/instance/connectionState/'.$this->instance());
+            if ($r->status() === 404) {
+                return 'inexistente';
+            }
+
+            return (string) ($r->json('instance.state') ?? 'erro');
+        } catch (\Throwable) {
+            return 'erro';
+        }
+    }
+
+    /**
+     * Garante que a instância existe (com o webhook do portal) e devolve o QR Code.
+     *
+     * @return array{base64: ?string, pairing_code: ?string}
+     */
+    public function connect(): array
+    {
+        if ($this->state() === 'inexistente') {
+            $this->http()->post('/instance/create', [
+                'instanceName' => (string) config('whatsapp.evolution.instance'),
+                'integration' => 'WHATSAPP-BAILEYS',
+                'qrcode' => true,
+                'webhook' => $this->webhookConfig(),
+            ])->throw();
+        } else {
+            $this->setWebhook();
+        }
+
+        $r = $this->http()->get('/instance/connect/'.$this->instance())->throw();
+
+        return ['base64' => $r->json('base64'), 'pairing_code' => $r->json('pairingCode')];
+    }
+
+    public function setWebhook(): void
+    {
+        $this->http()->post('/webhook/set/'.$this->instance(), ['webhook' => ['enabled' => true] + $this->webhookConfig()])->throw();
+    }
+
+    public function logout(): void
+    {
+        $this->http()->delete('/instance/logout/'.$this->instance())->throw();
+    }
+
+    /**
+     * Envia texto. Devolve o id da mensagem no WhatsApp.
+     */
+    public function sendText(string $phone, string $text): ?string
+    {
+        $r = $this->http()->post('/message/sendText/'.$this->instance(), [
+            'number' => preg_replace('/\D/', '', $phone),
+            'text' => $text,
+        ])->throw();
+
+        return $r->json('key.id');
+    }
+
+    /** @return array<string, mixed> */
+    private function webhookConfig(): array
+    {
+        return [
+            'url' => $this->webhookUrl(),
+            'byEvents' => false,
+            'base64' => false,
+            'events' => ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'CONNECTION_UPDATE'],
+        ];
+    }
+}
