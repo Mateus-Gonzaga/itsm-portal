@@ -42,7 +42,7 @@ class Triagem
     /** Conversa com fala nova do cliente desde a última análise? */
     public function pendente(WhatsappConversation $c): bool
     {
-        $ultima = $c->messages()->where('author', 'cliente')->latest('id')->value('created_at');
+        $ultima = $c->messages()->where('author', 'cliente')->max('created_at');
 
         return $ultima !== null && ($c->triagem_em === null || $c->triagem_em->lt($ultima));
     }
@@ -78,7 +78,7 @@ class Triagem
         }
 
         $msgs = $c->messages()->whereIn('author', ['cliente', 'equipe', 'assistente'])
-            ->latest('id')->limit(20)->get()->reverse()->values();
+            ->reorder()->latest('id')->limit(20)->get()->reverse()->values();
         $linhas = $msgs->map(fn ($m) => [
             'quem' => $m->author === 'cliente' ? 'cliente' : 'equipe',
             'quando' => $m->created_at->format('d/m H:i'),

@@ -62,7 +62,7 @@ class Recebimento
         }
 
         $deMim = (bool) ($key['fromMe'] ?? false);
-        $quando = isset($data['messageTimestamp']) ? Carbon::createFromTimestamp((int) $data['messageTimestamp']) : now();
+        $quando = isset($data['messageTimestamp']) ? Carbon::createFromTimestamp((int) $data['messageTimestamp'], config('app.timezone')) : now();
 
         $conversa = WhatsappConversation::firstOrCreate(['phone' => $phone], [
             'contact_name' => $deMim ? null : ($data['pushName'] ?? null),

@@ -341,7 +341,7 @@ class WhatsappController extends Controller
             ]));
         }
 
-        $ultimas = $conversa->messages()->where('author', 'cliente')->latest('id')->limit(6)->get()->reverse();
+        $ultimas = $conversa->messages()->where('author', 'cliente')->reorder()->latest('id')->limit(6)->get()->reverse();
         $descricao = $this->origem($conversa).":\n\n"
             .$ultimas->map(fn ($m) => '• '.Str::limit((string) $m->body, 300))->implode("\n");
         $titulo = Str::limit((string) optional($ultimas->last())->body, 80, '…') ?: 'Atendimento via WhatsApp';
