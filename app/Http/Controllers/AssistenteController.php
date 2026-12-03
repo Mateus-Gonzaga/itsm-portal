@@ -19,7 +19,8 @@ class AssistenteController extends Controller
         $salvo = AppSetting::where('key', AssistenteConfig::CHAVE)->with([])->first();
 
         return view('settings.assistente', [
-            'cfg' => AssistenteConfig::atual(),
+            'cfg' => $cfg = AssistenteConfig::atual(),
+            'consumo' => \App\Services\Whatsapp\ConsumoIa::resumo($cfg),
             'temChave' => (string) config('whatsapp.triagem.api_key') !== '',
             'modelo' => config('whatsapp.triagem.modelo'),
             'alteradoEm' => $salvo?->updated_at,
@@ -75,7 +76,11 @@ class AssistenteController extends Controller
             'hora_fim' => ['required', 'date_format:H:i', 'after:hora_inicio'],
             'dias' => ['nullable', 'array'],
             'dias.*' => ['integer', 'between:1,7'],
-        ], [], ['hora_fim' => 'fim do horário', 'confianca' => 'certeza mínima']);
+            'credito_usd' => ['nullable', 'numeric', 'between:0,100000'],
+            'credito_desde' => ['nullable', 'date_format:Y-m-d'],
+            'alerta_usd' => ['nullable', 'numeric', 'between:0,10000'],
+            'cotacao' => ['nullable', 'numeric', 'between:1,50'],
+        ], [], ['hora_fim' => 'fim do horário', 'confianca' => 'certeza mínima', 'credito_usd' => 'crédito', 'cotacao' => 'cotação']);
 
         return [
             'ligado' => $request->boolean('ligado'),
@@ -86,6 +91,10 @@ class AssistenteController extends Controller
             'hora_inicio' => $d['hora_inicio'],
             'hora_fim' => $d['hora_fim'],
             'dias' => array_values(array_map('intval', $d['dias'] ?? [])),
+            'credito_usd' => round((float) ($d['credito_usd'] ?? 0), 2),
+            'credito_desde' => $d['credito_desde'] ?? null,
+            'alerta_usd' => round((float) ($d['alerta_usd'] ?? 1), 2),
+            'cotacao' => round((float) ($d['cotacao'] ?? 5.5), 2),
         ];
     }
 }

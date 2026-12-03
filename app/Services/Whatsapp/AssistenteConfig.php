@@ -30,6 +30,11 @@ class AssistenteConfig
             'hora_inicio' => '08:00',
             'hora_fim' => '18:00',
             'dias' => [1, 2, 3, 4, 5], // 1 = segunda … 7 = domingo
+            // Créditos (só para estimar o saldo no portal; o oficial fica no painel da Anthropic)
+            'credito_usd' => 5.0,
+            'credito_desde' => null,   // data da última recarga (Y-m-d); vazio = todo o consumo
+            'alerta_usd' => 1.0,
+            'cotacao' => 5.5,          // US$ → R$ (só exibição)
         ];
     }
 

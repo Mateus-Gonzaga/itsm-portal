@@ -2,6 +2,12 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-03 (3) — Saldo e consumo da IA no portal
+- A Anthropic não expõe o saldo por API (só com chave de administrador, que não deve ficar no portal). O portal passa a **contar o próprio consumo**: cada análise/simulação grava os tokens informados pela API e o custo (tabela `ai_usage`, `App\Services\Whatsapp\ConsumoIa`; preços por modelo no próprio serviço). Análises resolvidas pelo filtro grátis entram com custo zero.
+- **Configurações → Assistente do WhatsApp → Créditos da IA:** saldo estimado (crédito informado − gasto desde a data da recarga), em US$ e R$, barra de saldo, quantas análises ainda cabem, gasto/tokens/análises do mês, custo médio, aviso de saldo baixo e link para o painel da Anthropic. Novos campos no formulário: crédito, data da recarga, limite do aviso e cotação.
+- Resumo do saldo no cartão do assistente em Configurações.
+- Testes: `tests/Feature/ConsumoIaTest.php`.
+
 ## 2026-12-03 (2) — Condições do assistente do WhatsApp
 - **Configurações → Assistente do WhatsApp** (`/configuracoes/assistente`, só gestor; `AssistenteController`): liga/desliga, certeza mínima (50–100%), **regras da FOURLINE** em texto livre (uma por linha, entram nas instruções do assistente por cima das padrão), **assuntos que nunca viram chamado** (ampliam o filtro grátis) e **horário da análise automática** (dias e horas; o botão "Analisar" funciona sempre).
 - **Simular:** cola uma conversa e vê a sugestão com as regras do formulário, antes de salvar (não grava nada; limite de 20 por minuto).

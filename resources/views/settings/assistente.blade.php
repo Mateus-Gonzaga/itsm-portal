@@ -95,6 +95,31 @@
                 </div>
             </div>
 
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-cash-coin me-1"></i>Créditos (para o saldo estimado)</div>
+                <div class="card-body">
+                    <p class="small text-secondary">Ao recarregar na Anthropic, atualize aqui o valor e a data: o saldo passa a contar a partir dela.</p>
+                    <div class="row g-3">
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label small mb-1" for="credUsd">Crédito (US$)</label>
+                            <input type="number" step="0.01" min="0" class="form-control form-control-sm @error('credito_usd') is-invalid @enderror" id="credUsd" name="credito_usd" value="{{ $v('credito_usd') }}">
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label small mb-1" for="credDesde">Desde</label>
+                            <input type="date" class="form-control form-control-sm @error('credito_desde') is-invalid @enderror" id="credDesde" name="credito_desde" value="{{ $v('credito_desde') }}">
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label small mb-1" for="alerta">Avisar abaixo de (US$)</label>
+                            <input type="number" step="0.5" min="0" class="form-control form-control-sm" id="alerta" name="alerta_usd" value="{{ $v('alerta_usd') }}">
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label small mb-1" for="cotacao">Cotação US$ → R$</label>
+                            <input type="number" step="0.01" min="1" class="form-control form-control-sm" id="cotacao" name="cotacao" value="{{ $v('cotacao') }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="d-flex align-items-center gap-3">
                 <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Salvar condições</button>
                 @if ($alteradoEm)
@@ -103,9 +128,52 @@
             </div>
         </div>
 
-        {{-- Simulador --}}
+        {{-- Consumo e simulador --}}
         <div class="col-xl-5">
-            <div class="card sim-card">
+            @php
+                $usd = fn ($v, $c = 2) => 'US$ '.number_format($v, $c, ',', '.');
+                $brl = fn ($v) => 'R$ '.number_format($v * $consumo['cotacao'], 2, ',', '.');
+                $num = fn ($v) => number_format($v, 0, ',', '.');
+            @endphp
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-wallet2 me-1"></i>Créditos da IA</span>
+                    <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" class="small text-decoration-none">Ver no painel da Anthropic <i class="bi bi-box-arrow-up-right"></i></a>
+                </div>
+                <div class="card-body">
+                    @if ($consumo['baixo'])
+                        <div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i>Saldo baixo. Quando acabar, o assistente para de sugerir (o resto do portal segue normal).</div>
+                    @endif
+                    <div class="d-flex align-items-end justify-content-between gap-3">
+                        <div>
+                            <div class="small text-secondary">Saldo estimado</div>
+                            <div class="fs-3 fw-bold {{ $consumo['baixo'] ? 'text-warning' : '' }}">{{ $usd($consumo['saldo']) }}</div>
+                            <div class="small text-secondary">≈ {{ $brl($consumo['saldo']) }} · de {{ $usd($consumo['credito']) }} de crédito</div>
+                        </div>
+                        @if ($consumo['analises_restantes'] !== null)
+                            <div class="text-end">
+                                <div class="small text-secondary">Dá para cerca de</div>
+                                <div class="fw-semibold">{{ $num($consumo['analises_restantes']) }} análises</div>
+                            </div>
+                        @endif
+                    </div>
+                    @php $pct = $consumo['credito'] > 0 ? max(0, min(100, $consumo['saldo'] / $consumo['credito'] * 100)) : 0; @endphp
+                    <div class="progress my-3" style="height:6px" role="progressbar" aria-label="Saldo restante" aria-valuenow="{{ round($pct) }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar {{ $consumo['baixo'] ? 'bg-warning' : 'bg-success' }}" style="width: {{ $pct }}%"></div>
+                    </div>
+                    <dl class="consumo-dl">
+                        <dt>Gasto este mês</dt><dd>{{ $usd($consumo['mes_custo'], 4) }} <span class="text-secondary">(≈ {{ $brl($consumo['mes_custo']) }})</span></dd>
+                        <dt>Tokens este mês</dt><dd>{{ $num($consumo['mes_entrada']) }} lidos · {{ $num($consumo['mes_saida']) }} escritos</dd>
+                        <dt>Análises este mês</dt><dd>{{ $num($consumo['mes_ia']) }} pela IA · {{ $num($consumo['mes_regras']) }} pelo filtro grátis</dd>
+                        @if ($consumo['por_analise'] !== null)
+                            <dt>Custo médio</dt><dd>{{ $usd($consumo['por_analise'], 5) }} por análise</dd>
+                        @endif
+                    </dl>
+                    <div class="small text-secondary mt-2">Estimativa feita pelo portal com os tokens de cada análise. O valor oficial está no painel da Anthropic.</div>
+                </div>
+            </div>
+
+            <div class="card">
                 <div class="card-header"><i class="bi bi-play-circle me-1"></i>Simular</div>
                 <div class="card-body">
                     <p class="small text-secondary">Cole uma conversa de exemplo e veja o que o assistente sugeriria <strong>com as regras do formulário</strong>, mesmo antes de salvar. Não grava nada e não envia nada.</p>
@@ -129,6 +197,9 @@ Cliente: Já reiniciei e continua</textarea>
     .sim-res { border:1px solid var(--border-c); border-radius:10px; padding:12px; }
     .sim-res dl { display:grid; grid-template-columns: 96px 1fr; gap:4px 10px; margin:8px 0 0; font-size:.85rem; }
     .sim-res dt { color:var(--muted-c); font-weight:500; }
+    .consumo-dl { display:grid; grid-template-columns: 130px 1fr; gap:6px 12px; margin:0; font-size:.85rem; }
+    .consumo-dl dt { color:var(--muted-c); font-weight:500; }
+    .consumo-dl dd { margin:0; }
     .sim-res dd { margin:0; }
 </style>
 @push('scripts')

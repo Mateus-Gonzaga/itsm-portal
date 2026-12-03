@@ -85,7 +85,7 @@ class Triagem
             'texto' => $m->body ?: '('.($m->media_type ?: 'mídia').')',
         ])->all();
 
-        $r = $this->consultar($linhas, $cfg);
+        $r = $this->consultar($linhas, $cfg, 'analise');
         if ($r === null) {
             Log::warning('Triagem WhatsApp falhou', ['conversa' => $c->id]);
 
@@ -103,10 +103,12 @@ class Triagem
      * @param  array<int, array{quem:string,quando?:string,texto:string}>  $linhas
      * @return array<string, mixed>|null
      */
-    public function consultar(array $linhas, array $cfg): ?array
+    public function consultar(array $linhas, array $cfg, string $origem = 'simulacao'): ?array
     {
         $doCliente = collect($linhas)->where('quem', 'cliente')->pluck('texto')->all();
         if ($this->trivial($doCliente, AssistenteConfig::palavrasIgnorar($cfg))) {
+            ConsumoIa::registrar($origem, 'regras');
+
             return $this->fechar([
                 'precisa_chamado' => false, 'confianca' => 100, 'motivo' => 'Só cumprimentos, agradecimentos ou assuntos marcados para ignorar.',
                 'titulo' => '', 'descricao' => '', 'tipo' => 'request', 'prioridade' => 'medium', 'categoria_id' => 0,
@@ -130,6 +132,9 @@ class Triagem
 
             return null;
         }
+
+        $modelo = (string) config('whatsapp.triagem.modelo');
+        ConsumoIa::registrar($origem, 'ia', $modelo, (int) ($resp->usage->inputTokens ?? 0), (int) ($resp->usage->outputTokens ?? 0));
 
         if ($resp->stopReason === 'refusal') {
             return null;
