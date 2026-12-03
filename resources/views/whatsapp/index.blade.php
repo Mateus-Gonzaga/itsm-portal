@@ -271,7 +271,7 @@
 <style>
     .wa { display:grid; grid-template-columns:340px minmax(0,1fr) 300px; gap:16px; height:calc(100vh - var(--topbar-h) - 195px); min-height:520px; }
     .wa > .card { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
-    .wa.wa-loading .wa-chat, .wa.wa-loading .wa-contact { opacity:.6; transition:opacity .15s; }
+    .wa.wa-loading { cursor:progress; }
     @media (max-width:1399.98px) { .wa { grid-template-columns:320px minmax(0,1fr); } .wa-contact { display:none !important; } }
     @media (max-width:991.98px) {
         .wa { grid-template-columns:1fr; height:auto; }
@@ -381,18 +381,50 @@
             if (window.bootstrap) bootstrap.Toast.getOrCreateInstance(t).show();
         });
     }
+    // Atualização "cirúrgica": compara nó a nó e só mexe no que mudou.
+    // Imagens, campos de texto e foco ficam intactos (nada é recriado, então nada pisca).
+    function chave(n) { return n.nodeType === 1 ? (n.id || n.getAttribute('data-key') || n.getAttribute('href') || '') : ''; }
+    function morph(a, b) {
+        if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(document.importNode(b, true)); return; }
+        if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+        var tag = a.nodeName;
+        for (var i = b.attributes.length - 1; i >= 0; i--) {
+            var at = b.attributes[i];
+            if (tag === 'INPUT' && at.name === 'value' && a === document.activeElement) continue;
+            if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+        }
+        for (var j = a.attributes.length - 1; j >= 0; j--) {
+            var nm = a.attributes[j].name;
+            if (!b.hasAttribute(nm) && nm !== 'aria-expanded' && nm !== 'style') a.removeAttribute(nm);
+        }
+        if (tag === 'TEXTAREA' || tag === 'SELECT' && a === document.activeElement) return; // não apaga o que está sendo digitado
+        if (a.classList.contains('dropdown-menu') && a.classList.contains('show')) return; // menu aberto fica como está
+        var ka = Array.prototype.slice.call(a.childNodes), kb = Array.prototype.slice.call(b.childNodes);
+        for (var k = 0; k < kb.length; k++) {
+            var novo = kb[k], velho = ka[k];
+            if (!velho) { a.appendChild(document.importNode(novo, true)); continue; }
+            if (chave(velho) !== chave(novo)) {
+                // item da lista mudou de posição: procura o mesmo item mais adiante e o reaproveita
+                var achou = null;
+                for (var m = k + 1; m < ka.length; m++) { if (chave(ka[m]) && chave(ka[m]) === chave(novo)) { achou = ka[m]; break; } }
+                if (achou) { a.insertBefore(achou, velho); ka.splice(ka.indexOf(achou), 1); ka.splice(k, 0, achou); velho = achou; }
+            }
+            morph(velho, novo);
+        }
+        for (var r = ka.length - 1; r >= kb.length; r--) { if (ka[r].parentNode === a) a.removeChild(ka[r]); }
+    }
     function trocarPartes(doc) {
         var box = document.getElementById('waMessages');
         var noFim = box ? (box.scrollHeight - box.scrollTop - box.clientHeight < 140) : true;
         PARTES.forEach(function (sel) {
             var velho = document.querySelector(sel), novo = doc.querySelector(sel);
-            if (velho && novo && velho.innerHTML !== novo.innerHTML) velho.innerHTML = novo.innerHTML;
+            if (velho && novo && velho.innerHTML !== novo.innerHTML) morph(velho, novo);
         });
         if (noFim) rolarFim(true);
     }
     function trocarTudo(doc) {
         var velho = document.querySelector('.wa'), novo = doc.querySelector('.wa');
-        if (velho && novo) velho.replaceWith(novo);
+        if (velho && novo) morph(velho, novo);
         document.title = doc.title;
         rolarFim(true);
     }
@@ -407,7 +439,10 @@
         if (ocupado) return;
         ocupado = true;
         document.querySelector('.wa')?.classList.add('wa-loading');
+        var antes = new URL(location.href).searchParams.get('c');
         buscar(url).then(function (res) {
+            // Trocou de conversa: o rascunho não vai junto.
+            if (new URL(res.url).searchParams.get('c') !== antes) document.querySelectorAll('.wa-form textarea').forEach(function (t) { t.value = ''; });
             trocarTudo(res.doc);
             mostrarToasts(res.doc);
             if (empilhar) history.pushState({ wa: 1 }, '', res.url);
