@@ -175,24 +175,29 @@
                 <form method="POST" action="{{ route('whatsapp.enviar', $atual) }}" class="wa-form" data-wa-pane="resp">
                     @csrf
                     @php $primeiro = \Illuminate\Support\Str::of($atual->contact_name ?: $atual->glpi_user_name ?: '')->trim()->explode(' ')->first(); @endphp
-                    <div class="dropdown">
-                        <button type="button" class="btn btn-outline-secondary h-100" data-bs-toggle="dropdown" aria-expanded="false" title="Respostas rápidas"><i class="bi bi-lightning-charge"></i></button>
-                        <ul class="dropdown-menu wa-rapidas">
-                            <li><h6 class="dropdown-header">Respostas rápidas</h6></li>
-                            @foreach (config('whatsapp.respostas_rapidas', []) as $rotulo => $txt)
-                                @php $txt = trim(str_replace(['{nome}', ', !', ' ,'], [$primeiro, '!', ','], $txt)); @endphp
-                                <li><button type="button" class="dropdown-item" data-wa-rapida="{{ $txt }}"><span class="fw-semibold">{{ $rotulo }}</span><span class="d-block small text-secondary text-truncate">{{ $txt }}</span></button></li>
-                            @endforeach
-                        </ul>
+                    <textarea name="body" rows="2" required maxlength="4000" aria-label="Resposta ao cliente"
+                              placeholder="Escreva para o cliente…"></textarea>
+                    <div class="wa-form-bar">
+                        <div class="dropup">
+                            <button type="button" class="wa-tool" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-lightning-charge me-1"></i>Respostas rápidas</button>
+                            <ul class="dropdown-menu wa-rapidas">
+                                @foreach (config('whatsapp.respostas_rapidas', []) as $rotulo => $txt)
+                                    @php $txt = trim(str_replace(['{nome}', ', !', ' ,'], [$primeiro, '!', ','], $txt)); @endphp
+                                    <li><button type="button" class="dropdown-item" data-wa-rapida="{{ $txt }}"><span class="fw-semibold">{{ $rotulo }}</span><span class="d-block small text-secondary text-truncate">{{ $txt }}</span></button></li>
+                                @endforeach
+                            </ul>
+                        </div>
+                        <span class="wa-hint d-none d-xl-inline">Ctrl+Enter envia</span>
+                        <button class="btn btn-primary btn-sm wa-send"><i class="bi bi-send me-1"></i>Enviar</button>
                     </div>
-                    <textarea name="body" rows="2" class="form-control" required maxlength="4000"
-                              placeholder="{{ $atual->status === 'equipe' && $atual->assigned_user_id === auth()->id() ? 'Escreva para o cliente…' : 'Ao responder, você assume a conversa.' }}"></textarea>
-                    <button class="btn btn-primary" title="Enviar (Ctrl+Enter)"><i class="bi bi-send"></i></button>
                 </form>
-                <form method="POST" action="{{ route('whatsapp.nota', $atual) }}" class="wa-form d-none" data-wa-pane="nota">
+                <form method="POST" action="{{ route('whatsapp.nota', $atual) }}" class="wa-form wa-form-nota d-none" data-wa-pane="nota">
                     @csrf
-                    <textarea name="body" rows="2" class="form-control wa-note-input" required maxlength="2000" placeholder="Só a equipe vê. O cliente não recebe."></textarea>
-                    <button class="btn btn-outline-secondary" title="Salvar nota"><i class="bi bi-lock"></i></button>
+                    <textarea name="body" rows="2" required maxlength="2000" aria-label="Nota interna" placeholder="Só a equipe vê. O cliente não recebe."></textarea>
+                    <div class="wa-form-bar">
+                        <span class="wa-hint"><i class="bi bi-eye-slash me-1"></i>Visível só para a equipe</span>
+                        <button class="btn btn-warning btn-sm wa-send"><i class="bi bi-lock me-1"></i>Salvar nota</button>
+                    </div>
                 </form>
                 @unless ($conectado)
                     <div class="wa-offline"><i class="bi bi-info-circle me-1"></i>WhatsApp ainda não conectado: a resposta fica gravada aqui e sai quando o número for ligado.</div>
@@ -343,10 +348,18 @@
     .wa-tabs { display:flex; gap:4px; margin-bottom:6px; }
     .wa-tab { border:0; background:transparent; font-size:.78rem; font-weight:600; color:var(--muted-c); padding:3px 10px; border-radius:999px; }
     .wa-tab.active { background:var(--surface-2); color:var(--text-c); }
-    .wa-form { display:flex; gap:8px; align-items:flex-end; }
-    .wa-form textarea { resize:none; border-radius:12px; }
-    .wa-form .btn { height:42px; width:46px; border-radius:12px; }
-    .wa-note-input { background:#fefce8; }
+    .wa-form { border:1px solid var(--border-c); border-radius:12px; background:var(--surface); transition:border-color .15s, box-shadow .15s; }
+    .wa-form:focus-within { border-color:var(--fl-green); box-shadow:0 0 0 3px rgba(6,138,79,.12); }
+    .wa-form textarea { display:block; width:100%; border:0; outline:0; resize:none; background:transparent; color:inherit; padding:10px 12px 4px; font-size:.92rem; max-height:180px; }
+    .wa-form-bar { display:flex; align-items:center; gap:8px; padding:4px 6px 6px 6px; }
+    .wa-form-bar .wa-send { margin-left:auto; border-radius:8px; padding:4px 14px; }
+    .wa-tool { border:0; background:transparent; color:var(--muted-c); font-size:.8rem; font-weight:600; padding:4px 8px; border-radius:8px; }
+    .wa-tool:hover, .wa-tool[aria-expanded="true"] { background:var(--surface-2); color:var(--text-c); }
+    .wa-hint { font-size:.75rem; color:var(--muted-c); }
+    .wa-tool, .wa-hint, .wa-send { white-space:nowrap; }
+    .wa-form-nota { background:#fefce8; border-color:#fde68a; }
+    .wa-form-nota:focus-within { border-color:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.15); }
+    [data-bs-theme="dark"] .wa-form-nota { background:rgba(245,158,11,.08); border-color:rgba(245,158,11,.35); }
     [data-bs-theme="dark"] .wa-note-input { background:rgba(234,179,8,.08); }
     .wa-offline { font-size:.72rem; color:var(--muted-c); margin-top:6px; }
 
