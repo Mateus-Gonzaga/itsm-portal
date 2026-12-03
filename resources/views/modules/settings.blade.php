@@ -66,7 +66,7 @@
                         <span class="badge {{ $acOn ? 'bg-success' : 'bg-secondary' }} mb-1">{{ $acOn ? 'Ligado' : 'Desligado' }}</span>
                         <div class="text-muted">Certeza mínima {{ $ac['confianca'] }}% · {{ count(\App\Services\Whatsapp\AssistenteConfig::regras($ac)) }} regra(s) da FOURLINE</div>
                         @php $acC = \App\Services\Whatsapp\ConsumoIa::resumo($ac); @endphp
-                        <div class="{{ $acC['baixo'] ? 'text-warning fw-semibold' : 'text-muted' }}">Saldo estimado: US$ {{ number_format($acC['saldo'], 2, ',', '.') }}@if ($acC['baixo']) · saldo baixo@endif</div>
+                        <div class="{{ $acC['baixo'] ? 'text-warning fw-semibold' : 'text-muted' }}">Saldo estimado: US$ {{ number_format($acC['saldo'], 2, ',', '.') }}{{ $acC['baixo'] ? ' · saldo baixo' : '' }}</div>
                     </div>
                     <a href="{{ route('settings.assistente') }}" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-sliders me-1"></i>Configurar</a>
                 </div>
