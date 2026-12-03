@@ -44,7 +44,8 @@ class EvolutionClient
     public function state(): string
     {
         try {
-            $r = $this->http()->get('/instance/connectionState/'.$this->instance());
+            // Curto de propósito: a tela não pode travar se a Evolution estiver reiniciando a sessão.
+            $r = $this->http()->timeout(4)->connectTimeout(2)->get('/instance/connectionState/'.$this->instance());
             if ($r->status() === 404) {
                 return 'inexistente';
             }

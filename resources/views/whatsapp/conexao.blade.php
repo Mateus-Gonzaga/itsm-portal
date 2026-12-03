@@ -5,7 +5,11 @@
 @php
     $fmt = function (string $n): string {
         $d = preg_replace('/\D/', '', $n);
-        return strlen($d) === 13 ? '+55 ('.substr($d, 2, 2).') '.substr($d, 4, 5).'-'.substr($d, 9) : ($d ? '+'.$d : '—');
+        return match (strlen($d)) {
+            13 => '+55 ('.substr($d, 2, 2).') '.substr($d, 4, 5).'-'.substr($d, 9),
+            12 => '+55 ('.substr($d, 2, 2).') '.substr($d, 4, 4).'-'.substr($d, 8),
+            default => $d ? '+'.$d : '—',
+        };
     };
     $rotulos = [
         'open' => ['Conectado', 'success', 'bi-check-circle-fill'],
