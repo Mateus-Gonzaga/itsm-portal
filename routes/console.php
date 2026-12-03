@@ -26,3 +26,6 @@ Schedule::call(function () {
             ->delete();
     }
 })->hourly()->name('limpar-cache-vencido')->withoutOverlapping();
+
+// Fotos de perfil do WhatsApp: atualiza as vencidas (mais de 7 dias), uma vez por dia.
+Schedule::command('whatsapp:fotos')->dailyAt('03:30')->withoutOverlapping();

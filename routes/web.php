@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/conexao/estado', [\App\Http\Controllers\WhatsappController::class, 'conexaoEstado'])->middleware('throttle:120,1')->name('conexao.estado');
         Route::post('/conexao/qr', [\App\Http\Controllers\WhatsappController::class, 'conexaoQr'])->middleware(['role:gestor', 'throttle:20,1'])->name('conexao.qr');
         Route::post('/conexao/sair', [\App\Http\Controllers\WhatsappController::class, 'conexaoSair'])->middleware(['role:gestor', 'throttle:10,1'])->name('conexao.sair');
+        Route::get('/{conversa}/foto', [\App\Http\Controllers\WhatsappController::class, 'foto'])->whereNumber('conversa')->name('foto');
         Route::post('/mensagens/{mensagem}/reenviar', [\App\Http\Controllers\WhatsappController::class, 'reenviar'])->middleware('throttle:30,1')->name('reenviar');
         Route::get('/contatos', [\App\Http\Controllers\WhatsappController::class, 'contatos'])->name('contatos');
         Route::put('/contatos/{conversa}', [\App\Http\Controllers\WhatsappController::class, 'atualizarContato'])->middleware('throttle:60,1')->name('contatos.update');

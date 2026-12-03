@@ -270,6 +270,18 @@ class WhatsappController extends Controller
         }
     }
 
+    /** Foto de perfil guardada no portal (só a equipe acessa). */
+    public function foto(WhatsappConversation $conversa)
+    {
+        abort_unless($conversa->avatar_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($conversa->avatar_path), 404);
+
+        return response()->file(\Illuminate\Support\Facades\Storage::disk('local')->path($conversa->avatar_path), [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, max-age=604800',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     /** Marca de "algo mudou" para a tela se atualizar sozinha (sem WebSocket). */
     public function atualizacoes(): JsonResponse
     {

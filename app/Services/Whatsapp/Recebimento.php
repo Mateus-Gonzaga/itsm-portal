@@ -94,6 +94,14 @@ class Recebimento
         }
         $conversa->save();
         Cache::put(self::CACHE_MUDANCA, now()->getTimestamp(), now()->addDay());
+
+        // Foto de perfil: busca depois de responder ao webhook (não atrasa o recebimento).
+        $id = $conversa->id;
+        dispatch(function () use ($id) {
+            if ($c = WhatsappConversation::find($id)) {
+                app(Avatar::class)->atualizarSeVencida($c);
+            }
+        })->afterResponse();
     }
 
     /** Status de entrega/leitura das mensagens enviadas. @param array<string, mixed> $data */

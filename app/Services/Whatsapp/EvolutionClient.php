@@ -102,6 +102,17 @@ class EvolutionClient
         return $r->json('key.id');
     }
 
+    /** Link (temporário) da foto de perfil do contato, ou null se ele não tiver/ocultar. */
+    public function profilePictureUrl(string $phone): ?string
+    {
+        $r = $this->http()->timeout(8)->post('/chat/fetchProfilePictureUrl/'.$this->instance(), [
+            'number' => preg_replace('/\D/', '', $phone),
+        ])->throw();
+        $url = $r->json('profilePictureUrl');
+
+        return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
+    }
+
     /** @return array<string, mixed> */
     private function webhookConfig(): array
     {

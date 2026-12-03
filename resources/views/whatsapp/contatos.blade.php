@@ -39,7 +39,7 @@
                             <tr>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
-                                        <span class="wa-c-av {{ $c->glpi_user_id ? 'known' : '' }}"><i class="bi {{ $c->glpi_user_id ? 'bi-building' : 'bi-person' }}"></i></span>
+                                        @include('whatsapp.partials.avatar', ['c' => $c])
                                         <span class="fw-semibold">{{ $c->contact_name ?: '—' }}</span>
                                     </div>
                                 </td>
@@ -107,8 +107,10 @@
 </div>
 
 <style>
-    .wa-c-av { width:32px; height:32px; border-radius:50%; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; background:#e2e8f0; color:#64748b; }
-    .wa-c-av.known { background:rgba(6,138,79,.12); color:var(--fl-green); }
+    .wa-avatar { position:relative; overflow:hidden; width:34px; height:34px; border-radius:50%; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; background:#e2e8f0; color:#64748b; }
+    .wa-avatar.known { background:rgba(6,138,79,.12); color:var(--fl-green); }
+    .wa-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .wa-avatar.has-photo i { visibility:hidden; }
 </style>
 @push('scripts')
 <script>

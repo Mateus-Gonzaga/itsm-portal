@@ -35,7 +35,7 @@
             @forelse ($lista as $c)
                 @php $st = $c->statusInfo(); $ult = $c->lastMessage; @endphp
                 <a href="{{ $link(['c' => $c->id]) }}" class="wa-item {{ $atual?->id === $c->id ? 'active' : '' }}">
-                    <span class="wa-avatar {{ $c->glpi_user_id ? 'known' : '' }}"><i class="bi {{ $c->glpi_user_id ? 'bi-building' : 'bi-person' }}"></i></span>
+                    @include('whatsapp.partials.avatar', ['c' => $c])
                     <span class="wa-item-main">
                         <span class="wa-item-top">
                             <span class="wa-name">{{ $c->displayName() }}</span>
@@ -67,7 +67,7 @@
             @php $st = $atual->statusInfo(); @endphp
             <header class="wa-chat-head">
                 <a href="{{ $link() }}" class="btn btn-sm btn-outline-secondary d-lg-none" aria-label="Voltar para a lista"><i class="bi bi-arrow-left"></i></a>
-                <span class="wa-avatar {{ $atual->glpi_user_id ? 'known' : '' }}"><i class="bi {{ $atual->glpi_user_id ? 'bi-building' : 'bi-person' }}"></i></span>
+                @include('whatsapp.partials.avatar', ['c' => $atual])
                 <div class="min-w-0 flex-grow-1">
                     <div class="fw-semibold text-truncate">{{ $atual->displayName() }}</div>
                     <div class="small text-secondary text-truncate">{{ $atual->formattedPhone() }}@if ($atual->shortEntity()) · {{ $atual->shortEntity() }}@endif</div>
@@ -173,7 +173,7 @@
     @if ($atual)
         <aside class="wa-contact card">
             <div class="wa-contact-head">
-                <span class="wa-avatar lg {{ $atual->glpi_user_id ? 'known' : '' }}"><i class="bi {{ $atual->glpi_user_id ? 'bi-building' : 'bi-person' }}"></i></span>
+                @include('whatsapp.partials.avatar', ['c' => $atual, 'lg' => true])
                 <div class="fw-semibold mt-2">{{ $atual->displayName() }}</div>
                 <div class="small text-secondary">{{ $atual->formattedPhone() }}</div>
                 @if ($atual->contact_name && $atual->contact_name !== $atual->displayName())
@@ -233,6 +233,7 @@
 <style>
     .wa { display:grid; grid-template-columns:340px minmax(0,1fr) 300px; gap:16px; height:calc(100vh - var(--topbar-h) - 195px); min-height:520px; }
     .wa > .card { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+    .wa.wa-loading .wa-chat, .wa.wa-loading .wa-contact { opacity:.6; transition:opacity .15s; }
     @media (max-width:1399.98px) { .wa { grid-template-columns:320px minmax(0,1fr); } .wa-contact { display:none !important; } }
     @media (max-width:991.98px) {
         .wa { grid-template-columns:1fr; height:auto; }
@@ -266,6 +267,10 @@
     .wa-avatar { width:40px; height:40px; border-radius:50%; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; background:#e2e8f0; color:#64748b; font-size:1.05rem; }
     .wa-avatar.known { background:rgba(6,138,79,.12); color:var(--fl-green); }
     .wa-avatar.lg { width:64px; height:64px; font-size:1.6rem; }
+    .wa-avatar { position:relative; overflow:hidden; }
+    .wa-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .wa-avatar.has-photo i { visibility:hidden; }
+    .wa-msg.pending { opacity:.75; }
 
     /* Conversa */
     .wa-chat-head { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border-c); }
@@ -318,46 +323,137 @@
 </style>
 <script>
 (function () {
-    var box = document.getElementById('waMessages');
-    if (box) box.scrollTop = box.scrollHeight;
+    // ===== Tela fluida: busca a página no fundo e troca só as partes que mudaram =====
+    var PARTES = ['.wa-filters', '.wa-items', '.wa-chat-head', '#waMessages', '.wa-contact'];
+    var ocupado = false, marca = null;
 
-    // Atualização automática: confere a cada 8 s se chegou algo novo e recarrega,
-    // a menos que alguém esteja digitando (para não perder o texto).
-    var marca = null;
-    function digitando() {
-        return Array.from(document.querySelectorAll('.wa-form textarea, .wa-search input'))
-            .some(function (el) { return el.value.trim() !== '' || el === document.activeElement; });
+    function rolarFim(forcar) {
+        var box = document.getElementById('waMessages');
+        if (!box) return;
+        if (forcar || box.scrollHeight - box.scrollTop - box.clientHeight < 140) box.scrollTop = box.scrollHeight;
     }
+    function mostrarToasts(doc) {
+        var novo = doc.getElementById('flToasts'), atual = document.getElementById('flToasts');
+        if (!novo || !atual) return;
+        novo.querySelectorAll('.toast').forEach(function (t) {
+            atual.appendChild(t);
+            if (window.bootstrap) bootstrap.Toast.getOrCreateInstance(t).show();
+        });
+    }
+    function trocarPartes(doc) {
+        var box = document.getElementById('waMessages');
+        var noFim = box ? (box.scrollHeight - box.scrollTop - box.clientHeight < 140) : true;
+        PARTES.forEach(function (sel) {
+            var velho = document.querySelector(sel), novo = doc.querySelector(sel);
+            if (velho && novo && velho.innerHTML !== novo.innerHTML) velho.innerHTML = novo.innerHTML;
+        });
+        if (noFim) rolarFim(true);
+    }
+    function trocarTudo(doc) {
+        var velho = document.querySelector('.wa'), novo = doc.querySelector('.wa');
+        if (velho && novo) velho.replaceWith(novo);
+        document.title = doc.title;
+        rolarFim(true);
+    }
+    function buscar(url, opcoes) {
+        return fetch(url, Object.assign({ headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' }, opcoes || {}))
+            .then(function (r) {
+                if (r.redirected && new URL(r.url).pathname === '/login') { location.href = r.url; throw new Error('sessao'); }
+                return r.text().then(function (html) { return { url: r.url, doc: new DOMParser().parseFromString(html, 'text/html') }; });
+            });
+    }
+    function navegar(url, empilhar) {
+        if (ocupado) return;
+        ocupado = true;
+        document.querySelector('.wa')?.classList.add('wa-loading');
+        buscar(url).then(function (res) {
+            trocarTudo(res.doc);
+            mostrarToasts(res.doc);
+            if (empilhar) history.pushState({ wa: 1 }, '', res.url);
+        }).catch(function (e) { if (e.message !== 'sessao') location.href = url; })
+          .finally(function () { ocupado = false; document.querySelector('.wa')?.classList.remove('wa-loading'); });
+    }
+    function bolhaOtimista(texto) {
+        var box = document.getElementById('waMessages');
+        if (!box) return;
+        var d = document.createElement('div');
+        d.className = 'wa-msg out equipe pending';
+        var t = document.createElement('div'); t.className = 'wa-text'; t.textContent = texto;
+        var m = document.createElement('div'); m.className = 'wa-meta';
+        m.innerHTML = new Date().toTimeString().slice(0, 5) + ' <i class="bi bi-clock"></i>';
+        d.appendChild(t); d.appendChild(m); box.appendChild(d);
+        rolarFim(true);
+    }
+
+    // Cliques: conversas, filtros e "voltar" trocam o conteúdo sem recarregar
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest('.wa a[href]');
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.target === '_blank') return;
+        var u = new URL(a.href, location.href);
+        if (u.origin !== location.origin || u.pathname !== '/whatsapp') return; // chamados, perfis etc. abrem normal
+        e.preventDefault();
+        navegar(u.href, true);
+    });
+
+    // Formulários da tela (busca, ações, resposta, nota) sem recarregar
+    document.addEventListener('submit', function (e) {
+        var f = e.target.closest('.wa form');
+        if (!f) return;
+        e.preventDefault();
+        if (f.method.toLowerCase() === 'get') {
+            navegar(f.action.split('?')[0] + '?' + new URLSearchParams(new FormData(f)).toString(), true);
+            return;
+        }
+        var ta = f.querySelector('textarea');
+        var texto = ta ? ta.value.trim() : '';
+        if (ta && !texto) return;
+        var dados = new FormData(f);
+        var resposta = f.matches('[data-wa-pane="resp"]');
+        if (ta) { ta.value = ''; ta.focus(); }
+        if (resposta) bolhaOtimista(texto);
+        f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+        buscar(f.action, { method: 'POST', body: dados })
+            .then(function (res) {
+                // Resposta e nota: atualiza só as partes (o campo de texto fica como está).
+                // Assumir/encerrar/vincular etc.: troca a conversa inteira (os botões mudam).
+                if (ta) trocarPartes(res.doc); else trocarTudo(res.doc);
+                mostrarToasts(res.doc);
+                if (res.url && res.url !== location.href) history.replaceState({ wa: 1 }, '', res.url);
+            })
+            .catch(function (er) { if (er.message !== 'sessao' && ta) { ta.value = texto; } })
+            .finally(function () { f.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
+    });
+
+    // Abas Responder / Nota interna e Ctrl+Enter (delegados: valem após cada troca)
+    document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-wa-tab]');
+        if (!t) return;
+        document.querySelectorAll('[data-wa-tab]').forEach(function (x) { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+        document.querySelectorAll('[data-wa-pane]').forEach(function (p) { p.classList.toggle('d-none', p.dataset.waPane !== t.dataset.waTab); });
+        var ta = document.querySelector('[data-wa-pane="' + t.dataset.waTab + '"] textarea');
+        if (ta) ta.focus();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (!e.target.matches('.wa-form textarea')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.target.form.requestSubmit(); }
+    });
+    window.addEventListener('popstate', function () { navegar(location.href, false); });
+
+    // Mensagens novas: confere a cada 4 s e troca só a lista e a conversa
     setInterval(function () {
-        if (document.hidden) return;
+        if (document.hidden || ocupado) return;
         fetch("{{ route('whatsapp.atualizacoes') }}", { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) {
                 if (!d) return;
-                if (marca !== null && d.marca !== marca && !digitando()) { location.reload(); }
+                if (marca !== null && d.marca !== marca && !ocupado) {
+                    buscar(location.href).then(function (res) { trocarPartes(res.doc); }).catch(function () {});
+                }
                 marca = d.marca;
             }).catch(function () {});
-    }, 8000);
+    }, 4000);
 
-    // Abas Responder / Nota interna
-    document.querySelectorAll('[data-wa-tab]').forEach(function (t) {
-        t.addEventListener('click', function () {
-            document.querySelectorAll('[data-wa-tab]').forEach(function (x) { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
-            document.querySelectorAll('[data-wa-pane]').forEach(function (p) { p.classList.toggle('d-none', p.dataset.waPane !== t.dataset.waTab); });
-            var ta = document.querySelector('[data-wa-pane="' + t.dataset.waTab + '"] textarea');
-            if (ta) ta.focus();
-        });
-    });
-
-    // Ctrl+Enter envia; botão trava após o primeiro clique
-    document.querySelectorAll('.wa-form textarea').forEach(function (ta) {
-        ta.addEventListener('keydown', function (e) {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); ta.form.requestSubmit(); }
-        });
-    });
-    document.querySelectorAll('.wa form').forEach(function (f) {
-        f.addEventListener('submit', function () { setTimeout(function () { f.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); }, 0); });
-    });
+    rolarFim(true);
 })();
 </script>
 @endsection

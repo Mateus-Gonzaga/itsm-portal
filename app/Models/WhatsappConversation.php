@@ -11,12 +11,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class WhatsappConversation extends Model
 {
     protected $fillable = [
-        'phone', 'contact_name', 'glpi_user_id', 'glpi_user_name', 'glpi_entity',
+        'phone', 'contact_name', 'avatar_path', 'avatar_checked_at', 'glpi_user_id', 'glpi_user_name', 'glpi_entity',
         'status', 'assigned_user_id', 'handoff_reason', 'last_ticket_id', 'unread', 'last_message_at',
     ];
 
     protected $casts = [
         'last_message_at' => 'datetime',
+        'avatar_checked_at' => 'datetime',
         'unread' => 'integer',
     ];
 
@@ -33,6 +34,12 @@ class WhatsappConversation extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_user_id');
+    }
+
+    /** URL da foto de perfil guardada no portal (null = mostrar ícone). */
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? route('whatsapp.foto', ['conversa' => $this->id, 'v' => $this->avatar_checked_at?->getTimestamp()]) : null;
     }
 
     /** Nome para exibir: cliente do GLPI, senão o nome do WhatsApp, senão o número. */
