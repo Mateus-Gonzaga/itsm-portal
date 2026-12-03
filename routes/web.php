@@ -103,6 +103,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/tecnicos', TechniciansController::class)->middleware('role:gestor')->name('modules.technicians');
     Route::get('/auditoria', [AuditController::class, 'index'])->middleware('role:gestor')->name('modules.audit');
     Route::get('/configuracoes', fn () => view('modules.settings'))->name('modules.settings');
+    Route::middleware('role:gestor')->prefix('configuracoes/assistente')->name('settings.assistente')->group(function () {
+        Route::get('/', [\App\Http\Controllers\AssistenteController::class, 'edit']);
+        Route::put('/', [\App\Http\Controllers\AssistenteController::class, 'update'])->name('.update');
+        Route::post('/simular', [\App\Http\Controllers\AssistenteController::class, 'simular'])->middleware('throttle:20,1')->name('.simular');
+    });
 
     Route::get('/inventario', [InventoryController::class, 'index'])->name('modules.inventory');
     Route::get('/inventario/relatorio', [InventoryController::class, 'report'])->middleware('role:gestor')->name('inventory.report');

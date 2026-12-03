@@ -2,6 +2,14 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-03 (2) — Condições do assistente do WhatsApp
+- **Configurações → Assistente do WhatsApp** (`/configuracoes/assistente`, só gestor; `AssistenteController`): liga/desliga, certeza mínima (50–100%), **regras da FOURLINE** em texto livre (uma por linha, entram nas instruções do assistente por cima das padrão), **assuntos que nunca viram chamado** (ampliam o filtro grátis) e **horário da análise automática** (dias e horas; o botão "Analisar" funciona sempre).
+- **Simular:** cola uma conversa e vê a sugestão com as regras do formulário, antes de salvar (não grava nada; limite de 20 por minuto).
+- Guardado na tabela nova `app_settings` (model `AppSetting`, chave `whatsapp.assistente`, com cache); cada alteração vai para a Auditoria (`whatsapp.assistente`). Cartão de resumo em Configurações.
+- `Triagem` refatorada: núcleo `consultar()` usado pela análise e pelo simulador; lê as condições de `App\Services\Whatsapp\AssistenteConfig`.
+- Chamado aberto pelo WhatsApp: a descrição termina com "Recebido pelo WhatsApp de Nome (número)"; sem nome de contato, só o número.
+- Testes: `tests/Feature/AssistenteConfigTest.php`.
+
 ## 2026-12-03 — Assistente de triagem, respostas rápidas e WhatsApp pronto para produção
 - **Assistente de triagem** (`App\Services\Whatsapp\Triagem`, Claude Haiku 5.5 via `anthropic-ai/sdk`, saída em JSON com esquema): lê a conversa e **sugere** chamado (título, descrição, tipo, prioridade, categoria do GLPI, % de certeza). **Nunca escreve ao cliente.** A sugestão aparece acima da conversa quando a certeza é ≥ `WHATSAPP_TRIAGEM_CONFIANCA` (80); botões **Abrir chamado** (formulário já preenchido, o técnico revisa) e **dispensar**. Ficha do contato ganhou **Analisar com o assistente** e a última análise.
 - **Filtro de regras grátis** antes da IA: conversas só com "oi", "ok", "obrigado" etc. não chamam a API.

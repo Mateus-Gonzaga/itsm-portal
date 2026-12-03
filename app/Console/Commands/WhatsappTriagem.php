@@ -24,6 +24,12 @@ class WhatsappTriagem extends Command
             return self::SUCCESS;
         }
 
+        if (! $this->option('conversa') && ! \App\Services\Whatsapp\AssistenteConfig::dentroDoHorario(\App\Services\Whatsapp\AssistenteConfig::atual())) {
+            $this->line('Fora do horário definido em Configurações > Assistente do WhatsApp.');
+
+            return self::SUCCESS;
+        }
+
         $q = WhatsappConversation::query()->whereIn('status', ['aguardando', 'equipe'])
             ->where('last_message_at', '<=', now()->subSeconds(40));
         if ($id = $this->option('conversa')) {

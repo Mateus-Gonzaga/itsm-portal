@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AppSetting;
+use App\Models\AuditLog;
+use App\Services\Whatsapp\AssistenteConfig;
+use App\Services\Whatsapp\Triagem;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/** Configurações > Assistente do WhatsApp (só gestor). */
+class AssistenteController extends Controller
+{
+    public function edit(Triagem $triagem): View
+    {
+        $salvo = AppSetting::where('key', AssistenteConfig::CHAVE)->with([])->first();
+
+        return view('settings.assistente', [
+            'cfg' => AssistenteConfig::atual(),
+            'temChave' => (string) config('whatsapp.triagem.api_key') !== '',
+            'modelo' => config('whatsapp.triagem.modelo'),
+            'alteradoEm' => $salvo?->updated_at,
+            'alteradoPor' => $salvo?->updated_by ? \App\Models\User::find($salvo->updated_by)?->name : null,
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $cfg = $this->validar($request);
+        $antes = AssistenteConfig::atual();
+        AppSetting::put(AssistenteConfig::CHAVE, $cfg, $request->user()->id);
+
+        $mudou = collect($cfg)->filter(fn ($v, $k) => ($antes[$k] ?? null) != $v)->keys()->implode(', ');
+        AuditLog::record('whatsapp.assistente', 'Alterou as condições do assistente do WhatsApp'.($mudou ? " ({$mudou})" : ''));
+
+        return redirect()->route('settings.assistente')->with('status', 'Condições do assistente salvas.');
+    }
+
+    /** Testa as condições do formulário (mesmo sem salvar) numa conversa colada. Não grava nada. */
+    public function simular(Request $request, Triagem $triagem): JsonResponse
+    {
+        $cfg = $this->validar($request);
+        $request->validate(['conversa' => ['required', 'string', 'max:4000']]);
+        if ((string) config('whatsapp.triagem.api_key') === '') {
+            return response()->json(['erro' => 'Falta a chave da Anthropic no .env.'], 422);
+        }
+
+        // Cada linha: "Cliente: ..." ou "Equipe: ..." (sem prefixo = cliente).
+        $linhas = collect(preg_split('/\r?\n/', (string) $request->input('conversa')))->map('trim')->filter()
+            ->map(function ($l) {
+                if (preg_match('/^(cliente|equipe|fourline|t[eé]cnico)\s*:\s*(.*)$/iu', $l, $m)) {
+                    return ['quem' => strtolower($m[1]) === 'cliente' ? 'cliente' : 'equipe', 'texto' => $m[2]];
+                }
+
+                return ['quem' => 'cliente', 'texto' => $l];
+            })->values()->all();
+
+        $r = $triagem->consultar($linhas, $cfg);
+
+        return $r ? response()->json($r) : response()->json(['erro' => 'Não foi possível consultar o assistente agora.'], 502);
+    }
+
+    private function validar(Request $request): array
+    {
+        $d = $request->validate([
+            'ligado' => ['nullable', 'boolean'],
+            'confianca' => ['required', 'integer', 'between:50,100'],
+            'regras' => ['nullable', 'string', 'max:3000'],
+            'ignorar' => ['nullable', 'string', 'max:1000'],
+            'so_horario' => ['nullable', 'boolean'],
+            'hora_inicio' => ['required', 'date_format:H:i'],
+            'hora_fim' => ['required', 'date_format:H:i', 'after:hora_inicio'],
+            'dias' => ['nullable', 'array'],
+            'dias.*' => ['integer', 'between:1,7'],
+        ], [], ['hora_fim' => 'fim do horário', 'confianca' => 'certeza mínima']);
+
+        return [
+            'ligado' => $request->boolean('ligado'),
+            'confianca' => (int) $d['confianca'],
+            'regras' => trim((string) ($d['regras'] ?? '')),
+            'ignorar' => trim((string) ($d['ignorar'] ?? '')),
+            'so_horario' => $request->boolean('so_horario'),
+            'hora_inicio' => $d['hora_inicio'],
+            'hora_fim' => $d['hora_fim'],
+            'dias' => array_values(array_map('intval', $d['dias'] ?? [])),
+        ];
+    }
+}

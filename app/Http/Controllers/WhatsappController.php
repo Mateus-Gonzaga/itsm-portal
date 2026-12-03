@@ -333,7 +333,7 @@ class WhatsappController extends Controller
         if (request()->boolean('sugestao') && is_array($t) && ! empty($t['precisa_chamado'])) {
             return redirect()->route('tickets.create', array_filter([
                 'titulo' => $t['titulo'] ?? null,
-                'descricao' => trim(($t['descricao'] ?? '')."\n\nRecebido pelo WhatsApp ({$conversa->formattedPhone()})."),
+                'descricao' => trim(($t['descricao'] ?? '')."\n\n".$this->origem($conversa).'.'),
                 'solicitante' => $conversa->glpi_user_id,
                 'tipo' => $t['tipo'] ?? null,
                 'prioridade' => $t['prioridade'] ?? null,
@@ -342,7 +342,7 @@ class WhatsappController extends Controller
         }
 
         $ultimas = $conversa->messages()->where('author', 'cliente')->latest('id')->limit(6)->get()->reverse();
-        $descricao = "Recebido pelo WhatsApp ({$conversa->formattedPhone()}):\n\n"
+        $descricao = $this->origem($conversa).":\n\n"
             .$ultimas->map(fn ($m) => '• '.Str::limit((string) $m->body, 300))->implode("\n");
         $titulo = Str::limit((string) optional($ultimas->last())->body, 80, '…') ?: 'Atendimento via WhatsApp';
 
@@ -373,6 +373,14 @@ class WhatsappController extends Controller
         $conversa->forceFill(['triagem' => $t])->save();
 
         return $this->voltar($conversa, null);
+    }
+
+    /** "Recebido pelo WhatsApp de Nome (número)"; sem nome de contato, só o número. */
+    private function origem(WhatsappConversation $c): string
+    {
+        $nome = trim((string) ($c->contact_name ?: $c->glpi_user_name));
+
+        return 'Recebido pelo WhatsApp de '.($nome !== '' ? "{$nome} ({$c->formattedPhone()})" : $c->formattedPhone());
     }
 
     // ------------------------------------------------------------------

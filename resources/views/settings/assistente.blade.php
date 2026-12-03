@@ -1,0 +1,194 @@
+@extends('layouts.app')
+@section('title', 'Assistente do WhatsApp')
+@section('content')
+@php
+    $diasNomes = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
+    $v = fn ($k) => old($k, $cfg[$k]);
+@endphp
+
+<x-page-header icon="bi-stars" title="Assistente do WhatsApp"
+    subtitle="Condições que o assistente segue para sugerir chamados. Ele só sugere: nunca escreve ao cliente." />
+
+<div class="mb-3"><a href="{{ route('modules.settings') }}" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Configurações</a></div>
+
+@unless ($temChave)
+    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>Falta a chave da Anthropic (<code>ANTHROPIC_API_KEY</code>) no <code>.env</code>. Sem ela o assistente não roda.</div>
+@endunless
+
+<form method="POST" action="{{ route('settings.assistente.update') }}" id="formAssistente">
+    @csrf @method('PUT')
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <div class="fw-semibold">Assistente ligado</div>
+                            <div class="small text-secondary">Desligado, ele não analisa nenhuma conversa (nem pelo botão).</div>
+                        </div>
+                        <div class="form-check form-switch fs-4 m-0">
+                            <input type="hidden" name="ligado" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="ligado" value="1" id="ligado" @checked($v('ligado')) aria-label="Assistente ligado">
+                        </div>
+                    </div>
+                    <hr>
+                    <label for="confianca" class="form-label fw-semibold mb-0">Certeza mínima para sugerir: <span id="confiancaTxt">{{ $v('confianca') }}</span>%</label>
+                    <div class="small text-secondary mb-2">Abaixo disso a análise fica registrada, mas o aviso de "abrir chamado" não aparece.</div>
+                    <input type="range" class="form-range" min="50" max="100" step="5" id="confianca" name="confianca" value="{{ $v('confianca') }}">
+                    <div class="d-flex justify-content-between small text-secondary"><span>50% · sugere mais</span><span>100% · só quando tiver certeza</span></div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-list-check me-1"></i>Regras da FOURLINE</div>
+                <div class="card-body">
+                    <p class="small text-secondary">Uma regra por linha, em português normal. Elas valem por cima das orientações padrão do assistente.</p>
+                    <textarea name="regras" id="regras" rows="8" class="form-control @error('regras') is-invalid @enderror" maxlength="3000"
+                              placeholder="Se mencionar PDV, caixa ou TEF parado, a prioridade é urgente.&#10;Problemas de impressora vão para a categoria Hardware.&#10;Pedido de orçamento ou dúvida financeira não é chamado.&#10;Loja Asa Norte é sempre prioridade alta.">{{ $v('regras') }}</textarea>
+                    @error('regras')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="small text-secondary me-1">Exemplos:</span>
+                        @foreach (['Se mencionar PDV, caixa ou TEF parado, a prioridade é urgente.', 'Problemas de impressora vão para a categoria Hardware.', 'Pedido de orçamento ou dúvida financeira não é chamado.', 'Troca de senha ou desbloqueio de usuário é pedido (request) com prioridade alta.'] as $ex)
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-exemplo" data-texto="{{ $ex }}"><i class="bi bi-plus me-1"></i>{{ \Illuminate\Support\Str::limit($ex, 42) }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-funnel me-1"></i>Assuntos que nunca viram chamado</div>
+                <div class="card-body">
+                    <p class="small text-secondary">Palavras ou expressões separadas por vírgula. Se o cliente só falar disso, o filtro grátis descarta sem usar a IA (não gasta crédito).</p>
+                    <input type="text" name="ignorar" class="form-control @error('ignorar') is-invalid @enderror" maxlength="1000" value="{{ $v('ignorar') }}" placeholder="orçamento, boleto, nota fiscal, cobrança, proposta">
+                    @error('ignorar')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-clock me-1"></i>Horário da análise automática</div>
+                <div class="card-body">
+                    <div class="form-check form-switch mb-3">
+                        <input type="hidden" name="so_horario" value="0">
+                        <input class="form-check-input" type="checkbox" role="switch" name="so_horario" value="1" id="soHorario" @checked($v('so_horario'))>
+                        <label class="form-check-label" for="soHorario">Só analisar sozinho dentro deste horário <span class="text-secondary small">(o botão "Analisar" funciona sempre)</span></label>
+                    </div>
+                    <div class="row g-3 align-items-end" id="blocoHorario">
+                        <div class="col-sm-6">
+                            <div class="form-label small mb-1">Dias</div>
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach ($diasNomes as $n => $nome)
+                                    <input type="checkbox" class="btn-check" name="dias[]" value="{{ $n }}" id="dia{{ $n }}" @checked(in_array($n, (array) $v('dias')))>
+                                    <label class="btn btn-sm btn-outline-secondary" for="dia{{ $n }}">{{ $nome }}</label>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small mb-1" for="hIni">Das</label>
+                            <input type="time" class="form-control form-control-sm" id="hIni" name="hora_inicio" value="{{ $v('hora_inicio') }}">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small mb-1" for="hFim">Até</label>
+                            <input type="time" class="form-control form-control-sm @error('hora_fim') is-invalid @enderror" id="hFim" name="hora_fim" value="{{ $v('hora_fim') }}">
+                            @error('hora_fim')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Salvar condições</button>
+                @if ($alteradoEm)
+                    <span class="small text-secondary">Última alteração: {{ $alteradoEm->format('d/m/Y H:i') }}@if ($alteradoPor) por {{ $alteradoPor }}@endif</span>
+                @endif
+            </div>
+        </div>
+
+        {{-- Simulador --}}
+        <div class="col-xl-5">
+            <div class="card sim-card">
+                <div class="card-header"><i class="bi bi-play-circle me-1"></i>Simular</div>
+                <div class="card-body">
+                    <p class="small text-secondary">Cole uma conversa de exemplo e veja o que o assistente sugeriria <strong>com as regras do formulário</strong>, mesmo antes de salvar. Não grava nada e não envia nada.</p>
+                    <textarea id="simConversa" rows="6" class="form-control mb-2" maxlength="4000"
+                              placeholder="Cliente: Bom dia&#10;Cliente: O caixa 3 da loja Asa Norte não passa cartão&#10;Equipe: Já reiniciou o TEF?&#10;Cliente: Sim, continua igual">Cliente: Bom dia
+Cliente: O caixa 3 da loja Asa Norte não passa cartão, aparece erro no TEF
+Cliente: Já reiniciei e continua</textarea>
+                    <div class="small text-secondary mb-2">Uma fala por linha. Comece com <code>Cliente:</code> ou <code>Equipe:</code>.</div>
+                    <button type="button" class="btn btn-outline-primary w-100" id="btnSimular" @disabled(! $temChave)><i class="bi bi-stars me-1"></i>Simular</button>
+                    <div id="simResultado" class="mt-3" aria-live="polite"></div>
+                    <div class="small text-secondary mt-2">Cada simulação usa a IA (custa frações de centavo), exceto quando o filtro grátis resolve.</div>
+                </div>
+            </div>
+            <div class="small text-secondary mt-3">Modelo: <code>{{ $modelo }}</code>. Alterações ficam registradas na Auditoria.</div>
+        </div>
+    </div>
+</form>
+
+<style>
+    @media (min-width: 1200px) { .sim-card { position: sticky; top: 80px; } }
+    .sim-res { border:1px solid var(--border-c); border-radius:10px; padding:12px; }
+    .sim-res dl { display:grid; grid-template-columns: 96px 1fr; gap:4px 10px; margin:8px 0 0; font-size:.85rem; }
+    .sim-res dt { color:var(--muted-c); font-weight:500; }
+    .sim-res dd { margin:0; }
+</style>
+@push('scripts')
+<script>
+(function () {
+    var faixa = document.getElementById('confianca'), txt = document.getElementById('confiancaTxt');
+    faixa.addEventListener('input', function () { txt.textContent = faixa.value; });
+
+    var so = document.getElementById('soHorario'), bloco = document.getElementById('blocoHorario');
+    function horario() { bloco.style.opacity = so.checked ? 1 : .5; }
+    so.addEventListener('change', horario); horario();
+
+    var regras = document.getElementById('regras');
+    document.querySelectorAll('.js-exemplo').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var t = b.dataset.texto;
+            if (regras.value.indexOf(t) !== -1) return;
+            regras.value = (regras.value.trim() ? regras.value.trim() + String.fromCharCode(10) : '') + t;
+            regras.focus();
+        });
+    });
+
+    var prio = { low: 'Baixa', medium: 'Média', high: 'Alta', urgent: 'Urgente' };
+    var tipo = { incident: 'Incidente', request: 'Requisição' };
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    var btn = document.getElementById('btnSimular'), out = document.getElementById('simResultado');
+    btn.addEventListener('click', function () {
+        var dados = new FormData(document.getElementById('formAssistente'));
+        dados.set('_method', 'POST');
+        dados.set('conversa', document.getElementById('simConversa').value);
+        btn.disabled = true;
+        out.innerHTML = '<div class="skeleton" style="height:90px;border-radius:10px"></div>';
+        fetch(@json(route('settings.assistente.simular')), { method: 'POST', body: dados, headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (res) {
+                var j = res.j;
+                if (!res.ok) {
+                    var msg = j.erro || (j.errors ? Object.values(j.errors)[0][0] : 'Erro ao simular.');
+                    out.innerHTML = '<div class="alert alert-danger small mb-0">' + esc(msg) + '</div>';
+                    return;
+                }
+                var cab = j.sugerir
+                    ? '<span class="badge text-bg-primary"><i class="bi bi-plus-circle me-1"></i>Sugere abrir chamado</span>'
+                    : (j.precisa_chamado ? '<span class="badge text-bg-warning">Seria chamado, mas abaixo da certeza mínima</span>'
+                                         : '<span class="badge text-bg-secondary">Não é chamado</span>');
+                var html = '<div class="sim-res">' + cab + ' <span class="small text-secondary ms-1">' + esc(j.confianca) + '% de certeza' + (j.fonte === 'regras' ? ' · filtro grátis' : '') + '</span>'
+                    + '<div class="small mt-2">' + esc(j.motivo) + '</div>';
+                if (j.precisa_chamado) {
+                    html += '<dl><dt>Título</dt><dd class="fw-semibold">' + esc(j.titulo) + '</dd>'
+                        + '<dt>Descrição</dt><dd>' + esc(j.descricao) + '</dd>'
+                        + '<dt>Tipo</dt><dd>' + esc(tipo[j.tipo] || j.tipo) + '</dd>'
+                        + '<dt>Prioridade</dt><dd>' + esc(prio[j.prioridade] || j.prioridade) + '</dd>'
+                        + '<dt>Categoria</dt><dd>' + (j.categoria_id ? '#' + esc(j.categoria_id) : '—') + '</dd></dl>';
+                }
+                out.innerHTML = html + '</div>';
+            })
+            .catch(function () { out.innerHTML = '<div class="alert alert-danger small mb-0">Erro ao simular.</div>'; })
+            .finally(function () { btn.disabled = false; });
+    });
+})();
+</script>
+@endpush
+@endsection

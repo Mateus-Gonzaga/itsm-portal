@@ -56,6 +56,21 @@
             </div>
         </div>
 
+        @if ($u->role === \App\Enums\UserRole::Gestor)
+            {{-- Assistente do WhatsApp --}}
+            @php $ac = \App\Services\Whatsapp\AssistenteConfig::atual(); $acOn = app(\App\Services\Whatsapp\Triagem::class)->ligada($ac); @endphp
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-stars me-1"></i> Assistente do WhatsApp</div>
+                <div class="card-body d-flex justify-content-between align-items-center gap-3">
+                    <div class="small">
+                        <span class="badge {{ $acOn ? 'bg-success' : 'bg-secondary' }} mb-1">{{ $acOn ? 'Ligado' : 'Desligado' }}</span>
+                        <div class="text-muted">Certeza mínima {{ $ac['confianca'] }}% · {{ count(\App\Services\Whatsapp\AssistenteConfig::regras($ac)) }} regra(s) da FOURLINE</div>
+                    </div>
+                    <a href="{{ route('settings.assistente') }}" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-sliders me-1"></i>Configurar</a>
+                </div>
+            </div>
+        @endif
+
         {{-- Notificações --}}
         <div class="card">
             <div class="card-header"><i class="bi bi-bell me-1"></i> Notificações</div>
