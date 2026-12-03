@@ -1,6 +1,6 @@
 {{-- Cabeçalho e abas do módulo WhatsApp (Conversas | Contatos). Espera $aba e $conectado. --}}
 <x-page-header icon="bi-whatsapp" title="WhatsApp"
-    subtitle="Conversas com clientes: o assistente atende e a equipe assume quando precisa.">
+    subtitle="Conversas com clientes: o assistente sugere chamados e a equipe responde.">
     @php
         // Estado real do número (consulta a Evolution no máximo a cada 20 s).
         $evo = app(\App\Services\Whatsapp\EvolutionClient::class);

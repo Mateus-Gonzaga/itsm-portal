@@ -6,7 +6,6 @@
         'todas' => ['Abertas', 'bi-inbox', $contagem->except('encerrada')->sum()],
         'aguardando' => ['Aguardando', 'bi-hourglass-split', $contagem['aguardando'] ?? 0],
         'minhas' => ['Minhas', 'bi-person-check', $minhas],
-        'assistente' => ['Assistente', 'bi-robot', $contagem['assistente'] ?? 0],
         'equipe' => ['Equipe', 'bi-headset', $contagem['equipe'] ?? 0],
         'encerrada' => ['Encerradas', 'bi-check2-circle', $contagem['encerrada'] ?? 0],
     ];
@@ -80,7 +79,7 @@
                     @endif
                     @if ($atual->status === 'equipe')
                         <form method="POST" action="{{ route('whatsapp.devolver', $atual) }}">@csrf
-                            <button class="btn btn-sm btn-outline-secondary" title="O assistente volta a responder"><i class="bi bi-robot me-1"></i>Devolver</button>
+                            <button class="btn btn-sm btn-outline-secondary" title="Volta para a fila (Aguardando equipe)"><i class="bi bi-arrow-return-left me-1"></i>Devolver</button>
                         </form>
                     @endif
                     @if ($atual->status !== 'encerrada')
@@ -98,6 +97,28 @@
             @if ($atual->status === 'aguardando' && $atual->handoff_reason)
                 <div class="wa-handoff"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>O assistente pediu ajuda:</strong> {{ $atual->handoff_reason }}</div>
             @endif
+
+            <div class="wa-sug-slot">
+            @php $tri = $atual->triagem; @endphp
+            @if (is_array($tri) && ! empty($tri['sugerir']) && $atual->status !== 'encerrada')
+                <div class="wa-sugestao">
+                    <div class="d-flex align-items-start gap-2">
+                        <i class="bi bi-stars fs-5 text-primary"></i>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="small text-secondary">Assistente sugere abrir chamado · {{ $tri['confianca'] }}% de certeza</div>
+                            <div class="fw-semibold text-truncate">{{ $tri['titulo'] }}</div>
+                            <div class="small text-secondary">{{ \Illuminate\Support\Str::limit($tri['motivo'] ?? '', 140) }}</div>
+                        </div>
+                        <div class="d-flex gap-1 flex-shrink-0">
+                            <a href="{{ route('whatsapp.chamado', ['conversa' => $atual, 'sugestao' => 1]) }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Abrir chamado</a>
+                            <form method="POST" action="{{ route('whatsapp.sugestao.descartar', $atual) }}">@csrf
+                                <button class="btn btn-sm btn-outline-secondary" title="Dispensar sugestão"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @endif
+            </div>
 
             <div class="wa-messages" id="waMessages">
                 @php $dia = null; @endphp
@@ -153,8 +174,19 @@
                 </div>
                 <form method="POST" action="{{ route('whatsapp.enviar', $atual) }}" class="wa-form" data-wa-pane="resp">
                     @csrf
+                    @php $primeiro = \Illuminate\Support\Str::of($atual->contact_name ?: $atual->glpi_user_name ?: '')->trim()->explode(' ')->first(); @endphp
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-outline-secondary h-100" data-bs-toggle="dropdown" aria-expanded="false" title="Respostas rápidas"><i class="bi bi-lightning-charge"></i></button>
+                        <ul class="dropdown-menu wa-rapidas">
+                            <li><h6 class="dropdown-header">Respostas rápidas</h6></li>
+                            @foreach (config('whatsapp.respostas_rapidas', []) as $rotulo => $txt)
+                                @php $txt = trim(str_replace(['{nome}', ', !', ' ,'], [$primeiro, '!', ','], $txt)); @endphp
+                                <li><button type="button" class="dropdown-item" data-wa-rapida="{{ $txt }}"><span class="fw-semibold">{{ $rotulo }}</span><span class="d-block small text-secondary text-truncate">{{ $txt }}</span></button></li>
+                            @endforeach
+                        </ul>
+                    </div>
                     <textarea name="body" rows="2" class="form-control" required maxlength="4000"
-                              placeholder="{{ $atual->status === 'equipe' && $atual->assigned_user_id === auth()->id() ? 'Escreva para o cliente…' : 'Ao responder, você assume a conversa e o assistente para.' }}"></textarea>
+                              placeholder="{{ $atual->status === 'equipe' && $atual->assigned_user_id === auth()->id() ? 'Escreva para o cliente…' : 'Ao responder, você assume a conversa.' }}"></textarea>
                     <button class="btn btn-primary" title="Enviar (Ctrl+Enter)"><i class="bi bi-send"></i></button>
                 </form>
                 <form method="POST" action="{{ route('whatsapp.nota', $atual) }}" class="wa-form d-none" data-wa-pane="nota">
@@ -213,6 +245,12 @@
                     <dt>Primeiro contato</dt><dd>{{ $atual->created_at->format('d/m/Y H:i') }}</dd>
                 </dl>
                 <a href="{{ route('whatsapp.chamado', $atual) }}" class="btn btn-sm btn-outline-primary w-100 mt-2"><i class="bi bi-plus-circle me-1"></i>Abrir chamado desta conversa</a>
+                <form method="POST" action="{{ route('whatsapp.analisar', $atual) }}" class="mt-2">@csrf
+                    <button class="btn btn-sm btn-outline-secondary w-100"><i class="bi bi-stars me-1"></i>Analisar com o assistente</button>
+                </form>
+                @if ($atual->triagem_em)
+                    <div class="small text-secondary mt-1">Última análise: {{ $atual->triagem_em->format('d/m H:i') }}@if (! empty($atual->triagem['motivo'])) · {{ \Illuminate\Support\Str::limit($atual->triagem['motivo'], 90) }}@endif</div>
+                @endif
             </div>
 
             <div class="wa-sec">
@@ -273,6 +311,9 @@
     .wa-msg.pending { opacity:.75; }
 
     /* Conversa */
+    .wa-rapidas { width:320px; max-height:360px; overflow:auto; }
+    .wa-rapidas .dropdown-item { white-space:normal; }
+    .wa-sugestao { margin:8px 14px 0; padding:10px 12px; border:1px solid rgba(37,99,235,.25); background:rgba(37,99,235,.06); border-radius:10px; }
     .wa-chat-head { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border-c); }
     .wa-handoff { background:#fffbeb; color:#92400e; border-bottom:1px solid #fde68a; font-size:.85rem; padding:8px 14px; }
     [data-bs-theme="dark"] .wa-handoff { background:rgba(245,158,11,.12); color:#fcd34d; border-color:rgba(245,158,11,.3); }
@@ -324,7 +365,7 @@
 <script>
 (function () {
     // ===== Tela fluida: busca a página no fundo e troca só as partes que mudaram =====
-    var PARTES = ['.wa-filters', '.wa-items', '.wa-chat-head', '#waMessages', '.wa-contact'];
+    var PARTES = ['.wa-filters', '.wa-items', '.wa-chat-head', '.wa-sug-slot', '#waMessages', '.wa-contact'];
     var ocupado = false, marca = null;
 
     function rolarFim(forcar) {
@@ -422,6 +463,15 @@
             })
             .catch(function (er) { if (er.message !== 'sessao' && ta) { ta.value = texto; } })
             .finally(function () { f.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
+    });
+
+    // Respostas rápidas: coloca o texto no campo (o técnico revisa e envia)
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-wa-rapida]');
+        if (!b) return;
+        var ta = b.closest('form').querySelector('textarea');
+        ta.value = ta.value.trim() ? ta.value.trim() + String.fromCharCode(10) + b.dataset.waRapida : b.dataset.waRapida;
+        ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
     });
 
     // Abas Responder / Nota interna e Ctrl+Enter (delegados: valem após cada troca)

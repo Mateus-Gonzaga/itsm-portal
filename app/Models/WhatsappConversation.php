@@ -12,12 +12,14 @@ class WhatsappConversation extends Model
 {
     protected $fillable = [
         'phone', 'contact_name', 'avatar_path', 'avatar_checked_at', 'glpi_user_id', 'glpi_user_name', 'glpi_entity',
-        'status', 'assigned_user_id', 'handoff_reason', 'last_ticket_id', 'unread', 'last_message_at',
+        'status', 'assigned_user_id', 'handoff_reason', 'last_ticket_id', 'unread', 'last_message_at', 'triagem', 'triagem_em',
     ];
 
     protected $casts = [
         'last_message_at' => 'datetime',
         'avatar_checked_at' => 'datetime',
+        'triagem' => 'array',
+        'triagem_em' => 'datetime',
         'unread' => 'integer',
     ];
 

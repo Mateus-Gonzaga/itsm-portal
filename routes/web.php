@@ -52,6 +52,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/{conversa}/enviar', [\App\Http\Controllers\WhatsappController::class, 'enviar'])->name('enviar');
             Route::post('/{conversa}/nota', [\App\Http\Controllers\WhatsappController::class, 'nota'])->name('nota');
             Route::post('/{conversa}/vincular', [\App\Http\Controllers\WhatsappController::class, 'vincular'])->name('vincular');
+            Route::post('/{conversa}/analisar', [\App\Http\Controllers\WhatsappController::class, 'analisar'])->name('analisar');
+            Route::post('/{conversa}/sugestao/descartar', [\App\Http\Controllers\WhatsappController::class, 'descartarSugestao'])->name('sugestao.descartar');
             Route::get('/{conversa}/abrir-chamado', [\App\Http\Controllers\WhatsappController::class, 'abrirChamado'])->name('chamado');
         });
     });

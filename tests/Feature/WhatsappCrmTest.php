@@ -79,7 +79,7 @@ class WhatsappCrmTest extends TestCase
         $this->assertSame('int', $c->messages()->where('author', 'nota')->first()->direction);
 
         $this->actingAs($gestor)->post('/whatsapp/'.$c->id.'/devolver')->assertRedirect();
-        $this->assertSame('assistente', $c->fresh()->status);
+        $this->assertSame('aguardando', $c->fresh()->status); // volta para a fila
         $this->assertNull($c->fresh()->assigned_user_id);
     }
 }

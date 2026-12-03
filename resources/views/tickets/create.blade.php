@@ -29,7 +29,7 @@
                             <label class="form-label">Tipo</label>
                             <select name="type" class="form-select @error('type') is-invalid @enderror">
                                 @foreach ($types as $tp)
-                                    <option value="{{ $tp->value }}" @selected(old('type') === $tp->value)>{{ $tp->label() }}</option>
+                                    <option value="{{ $tp->value }}" @selected(old('type', request('tipo')) === $tp->value)>{{ $tp->label() }}</option>
                                 @endforeach
                             </select>
                             @error('type') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -43,7 +43,7 @@
                                         $catId = is_array($cat) ? $cat['id'] : (is_object($cat) ? $cat->id : $cat);
                                         $catLabel = is_array($cat) ? ($cat['completename'] ?? $cat['name']) : (is_object($cat) ? ($cat->completename ?? $cat->name) : $cat);
                                     @endphp
-                                    <option value="{{ $catId }}" @selected(old('category_id') == $catId)>{{ $catLabel }}</option>
+                                    <option value="{{ $catId }}" @selected(old('category_id', request('categoria')) == $catId)>{{ $catLabel }}</option>
                                 @endforeach
                             </select>
                             @error('category_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -52,7 +52,7 @@
                             <label class="form-label">Prioridade</label>
                             <select name="priority" class="form-select @error('priority') is-invalid @enderror">
                                 @foreach ($priorities as $p)
-                                    <option value="{{ $p->value }}" @selected(old('priority') === $p->value)>{{ $p->label() }}</option>
+                                    <option value="{{ $p->value }}" @selected(old('priority', request('prioridade', 'medium')) === $p->value)>{{ $p->label() }}</option>
                                 @endforeach
                             </select>
                             @error('priority') <div class="invalid-feedback">{{ $message }}</div> @enderror

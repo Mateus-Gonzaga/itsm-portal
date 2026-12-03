@@ -146,16 +146,17 @@ class WhatsappController extends Controller
         $conversa->update(['status' => 'equipe', 'assigned_user_id' => $request->user()->id]);
         $this->sistema($conversa, $request->user()->name.' assumiu a conversa.');
 
-        return $this->voltar($conversa, 'Conversa assumida. O assistente não responde mais nela.');
+        return $this->voltar($conversa, 'Conversa assumida.');
     }
 
-    /** Devolve ao assistente (ele volta a responder). */
+    /** Devolve a conversa para a fila (Aguardando equipe). */
     public function devolver(Request $request, WhatsappConversation $conversa): RedirectResponse
     {
-        $conversa->update(['status' => 'assistente', 'assigned_user_id' => null, 'handoff_reason' => null]);
-        $this->sistema($conversa, $request->user()->name.' devolveu a conversa ao assistente.');
+        // Enquanto o assistente só faz triagem, devolver = voltar para a fila da equipe.
+        $conversa->update(['status' => 'aguardando', 'assigned_user_id' => null, 'handoff_reason' => null]);
+        $this->sistema($conversa, $request->user()->name.' devolveu a conversa para a fila.');
 
-        return $this->voltar($conversa, 'Conversa devolvida ao assistente.');
+        return $this->voltar($conversa, 'Conversa devolvida para a fila.');
     }
 
     public function encerrar(Request $request, WhatsappConversation $conversa): RedirectResponse
@@ -327,6 +328,19 @@ class WhatsappController extends Controller
     /** Abre a tela de novo chamado já preenchida com o cliente e o resumo das últimas mensagens. */
     public function abrirChamado(WhatsappConversation $conversa): RedirectResponse
     {
+        // Sugestão do assistente: usa o que ele montou (o técnico revisa no formulário).
+        $t = $conversa->triagem;
+        if (request()->boolean('sugestao') && is_array($t) && ! empty($t['precisa_chamado'])) {
+            return redirect()->route('tickets.create', array_filter([
+                'titulo' => $t['titulo'] ?? null,
+                'descricao' => trim(($t['descricao'] ?? '')."\n\nRecebido pelo WhatsApp ({$conversa->formattedPhone()})."),
+                'solicitante' => $conversa->glpi_user_id,
+                'tipo' => $t['tipo'] ?? null,
+                'prioridade' => $t['prioridade'] ?? null,
+                'categoria' => ($t['categoria_id'] ?? 0) ?: null,
+            ]));
+        }
+
         $ultimas = $conversa->messages()->where('author', 'cliente')->latest('id')->limit(6)->get()->reverse();
         $descricao = "Recebido pelo WhatsApp ({$conversa->formattedPhone()}):\n\n"
             .$ultimas->map(fn ($m) => '• '.Str::limit((string) $m->body, 300))->implode("\n");
@@ -337,6 +351,28 @@ class WhatsappController extends Controller
             'descricao' => $descricao,
             'solicitante' => $conversa->glpi_user_id,
         ]));
+    }
+
+    /** "Analisar agora": roda a triagem desta conversa na hora. */
+    public function analisar(WhatsappConversation $conversa, \App\Services\Whatsapp\Triagem $triagem): RedirectResponse
+    {
+        if (! $triagem->ligada()) {
+            return $this->voltar($conversa, 'O assistente de triagem está desligado (falta a chave da Anthropic no .env).');
+        }
+        $r = $triagem->analisar($conversa);
+
+        return $this->voltar($conversa, $r ? null : 'Não foi possível analisar agora. Tente de novo em instantes.');
+    }
+
+    /** Dispensa a sugestão (fica registrado quem dispensou). */
+    public function descartarSugestao(Request $request, WhatsappConversation $conversa): RedirectResponse
+    {
+        $t = (array) $conversa->triagem;
+        $t['sugerir'] = false;
+        $t['descartada_por'] = $request->user()->name;
+        $conversa->forceFill(['triagem' => $t])->save();
+
+        return $this->voltar($conversa, null);
     }
 
     // ------------------------------------------------------------------

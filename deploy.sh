@@ -37,6 +37,15 @@ if [ -f storage/app/google-service-account.json ]; then
     fi
 fi
 
+# WhatsApp ligado (COMPOSE_PROFILES=whatsapp): garante o banco "evolution" antes de subir a Evolution.
+if grep -q "^COMPOSE_PROFILES=.*whatsapp" .env; then
+    echo ">> WhatsApp: conferindo o banco da Evolution..."
+    $COMPOSE up -d db
+    sleep 3
+    DBU=$(grep "^DB_USERNAME=" .env | cut -d= -f2-); DBU=${DBU:-itsm}
+    $COMPOSE exec -T db psql -U "$DBU" -d postgres -tAc "select 1 from pg_database where datname='evolution'" | grep -q 1         || $COMPOSE exec -T db psql -U "$DBU" -d postgres -c "create database evolution"
+fi
+
 echo ">> Subindo containers (build se necessário)..."
 $COMPOSE up -d --build
 

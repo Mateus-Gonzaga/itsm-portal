@@ -2,6 +2,16 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-03 — Assistente de triagem, respostas rápidas e WhatsApp pronto para produção
+- **Assistente de triagem** (`App\Services\Whatsapp\Triagem`, Claude Haiku 5.5 via `anthropic-ai/sdk`, saída em JSON com esquema): lê a conversa e **sugere** chamado (título, descrição, tipo, prioridade, categoria do GLPI, % de certeza). **Nunca escreve ao cliente.** A sugestão aparece acima da conversa quando a certeza é ≥ `WHATSAPP_TRIAGEM_CONFIANCA` (80); botões **Abrir chamado** (formulário já preenchido, o técnico revisa) e **dispensar**. Ficha do contato ganhou **Analisar com o assistente** e a última análise.
+- **Filtro de regras grátis** antes da IA: conversas só com "oi", "ok", "obrigado" etc. não chamam a API.
+- `php artisan whatsapp:triagem` a cada minuto (agendador): analisa conversas com fala nova do cliente após 40 s de silêncio (junta mensagens seguidas). Sem `ANTHROPIC_API_KEY` ou com `WHATSAPP_TRIAGEM_MODO=desligado`, fica desligado. Colunas `triagem` / `triagem_em`.
+- **Sem respostas automáticas por enquanto:** conversa nova, reaberta ou **devolvida** fica em **Aguardando equipe**; filtro "Assistente" removido.
+- **Respostas rápidas** (ícone de raio no campo de resposta; lista em `config/whatsapp.php` → `respostas_rapidas`, `{nome}` = primeiro nome do contato). O texto entra no campo para revisar antes de enviar.
+- `tickets/create` aceita também `?tipo=`, `?prioridade=` e `?categoria=`.
+- **Produção:** serviço `evolution` no `docker-compose.prod.yml` (perfil `whatsapp`, porta só em 127.0.0.1, limite 384 MB); `deploy.sh` cria o banco `evolution` quando `COMPOSE_PROFILES=whatsapp`. Passo a passo em `.env.prod.example`.
+- Testes: `tests/Feature/WhatsappTriagemTest.php`.
+
 ## 2026-12-01 — WhatsApp conectado pela Evolution API (local)
 - **Evolution API v2.3.4** no `compose.yaml` local (porta 8085, banco `evolution` no PostgreSQL do portal, Redis e telemetria desligados).
 - **Aba Conexão** (`/whatsapp/conexao`): estado real do número, **QR Code** (renova a cada 40 s e detecta a leitura), desconectar (gestor). Cabeçalho mostra o estado real (Conectado / desconectado / envio desligado).

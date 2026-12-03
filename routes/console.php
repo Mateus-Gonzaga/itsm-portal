@@ -29,3 +29,6 @@ Schedule::call(function () {
 
 // Fotos de perfil do WhatsApp: atualiza as vencidas (mais de 7 dias), uma vez por dia.
 Schedule::command('whatsapp:fotos')->dailyAt('03:30')->withoutOverlapping();
+
+// Assistente de triagem do WhatsApp: analisa conversas com fala nova (após 40 s de silêncio).
+Schedule::command('whatsapp:triagem')->everyMinute()->withoutOverlapping();
