@@ -161,7 +161,7 @@ class WhatsappController extends Controller
 
     public function encerrar(Request $request, WhatsappConversation $conversa): RedirectResponse
     {
-        $conversa->update(['status' => 'encerrada', 'unread' => 0]);
+        $conversa->update(['status' => 'encerrada', 'unread' => 0, 'auto_ticket_at' => null]);
         $this->sistema($conversa, 'Conversa encerrada por '.$request->user()->name.'.');
 
         return $this->voltar($conversa, 'Conversa encerrada.');

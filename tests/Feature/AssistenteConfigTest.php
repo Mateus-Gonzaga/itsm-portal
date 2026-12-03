@@ -25,7 +25,8 @@ class AssistenteConfigTest extends TestCase
     private function dados(array $extra = []): array
     {
         return array_merge(['ligado' => '1', 'confianca' => 90, 'regras' => "Caixa parado é urgente.\n- Impressora vai para Hardware.",
-            'ignorar' => 'orçamento, boleto', 'so_horario' => '1', 'hora_inicio' => '08:00', 'hora_fim' => '18:00', 'dias' => [1, 2, 3, 4, 5]], $extra);
+            'ignorar' => 'orçamento, boleto', 'so_horario' => '1', 'hora_inicio' => '08:00', 'hora_fim' => '18:00', 'dias' => [1, 2, 3, 4, 5],
+            'auto_abrir' => 'nunca', 'auto_so_vinculados' => '1', 'espera_min' => 2], $extra);
     }
 
     public function test_so_gestor_acessa_e_salva_com_auditoria(): void

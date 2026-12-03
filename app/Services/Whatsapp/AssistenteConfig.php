@@ -30,6 +30,10 @@ class AssistenteConfig
             'hora_inicio' => '08:00',
             'hora_fim' => '18:00',
             'dias' => [1, 2, 3, 4, 5], // 1 = segunda … 7 = domingo
+            // Abertura automática: nunca | fora_expediente | sempre
+            'auto_abrir' => 'nunca',
+            'auto_so_vinculados' => true,
+            'espera_min' => 2,         // minutos sem o cliente escrever antes de analisar
             // Créditos (só para estimar o saldo no portal; o oficial fica no painel da Anthropic)
             'credito_usd' => 5.0,
             'credito_desde' => null,   // data da última recarga (Y-m-d); vazio = todo o consumo
@@ -50,6 +54,16 @@ class AssistenteConfig
     {
         return collect(preg_split('/\r?\n/', (string) $cfg['regras']))
             ->map(fn ($r) => trim(ltrim(trim($r), '-•*')))->filter()->values()->all();
+    }
+
+    /** Agora é expediente da equipe (dias + horas da tela)? */
+    public static function noExpediente(array $cfg, ?\DateTimeInterface $agora = null): bool
+    {
+        $agora = $agora ? \Illuminate\Support\Carbon::instance($agora) : now();
+        $hora = $agora->format('H:i');
+
+        return in_array((int) $agora->isoWeekday(), array_map('intval', (array) $cfg['dias']), true)
+            && $hora >= $cfg['hora_inicio'] && $hora < $cfg['hora_fim'];
     }
 
     /** Dentro do horário escolhido? (só vale para a análise automática) */

@@ -65,12 +65,46 @@
             </div>
 
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-clock me-1"></i>Horário da análise automática</div>
+                <div class="card-header"><i class="bi bi-lightning me-1"></i>Abertura automática de chamado</div>
                 <div class="card-body">
+                    <p class="small text-secondary">Quando a sugestão passa da certeza mínima, o assistente pode abrir o chamado sozinho no GLPI. Ele nunca escreve ao cliente: o chamado aparece na conversa e na lista de chamados.</p>
+                    @foreach (['nunca' => ['Nunca', 'Só sugere; um técnico confirma.'], 'fora_expediente' => ['Fora do expediente', 'À noite, fins de semana e fora dos dias marcados abaixo, abre sozinho. No expediente, só sugere.'], 'sempre' => ['Sempre', 'Abre sozinho a qualquer hora.']] as $val => [$rot, $desc])
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="auto_abrir" id="auto_{{ $val }}" value="{{ $val }}" @checked($v('auto_abrir') === $val)>
+                            <label class="form-check-label" for="auto_{{ $val }}"><span class="fw-semibold">{{ $rot }}</span> <span class="small text-secondary">· {{ $desc }}</span></label>
+                        </div>
+                    @endforeach
+                    <hr>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-sm-6">
+                            <label class="form-label small mb-1" for="espera">Analisar depois de o cliente ficar sem escrever por</label>
+                            <div class="input-group input-group-sm" style="max-width:200px">
+                                <input type="number" min="0" max="240" class="form-control @error('espera_min') is-invalid @enderror" id="espera" name="espera_min" value="{{ $v('espera_min') }}">
+                                <span class="input-group-text">minutos</span>
+                            </div>
+                            <div class="form-text">Junta as mensagens seguidas numa análise só. Ex.: 2 a 5 minutos.</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch">
+                                <input type="hidden" name="auto_so_vinculados" value="0">
+                                <input class="form-check-input" type="checkbox" role="switch" name="auto_so_vinculados" value="1" id="soVinc" @checked($v('auto_so_vinculados'))>
+                                <label class="form-check-label small" for="soVinc">Abrir sozinho só para contatos vinculados a um cliente do GLPI</label>
+                            </div>
+                            <div class="form-text">Números desconhecidos ficam só com a sugestão (evita chamado de spam ou engano).</div>
+                        </div>
+                    </div>
+                    <div class="small text-secondary mt-3"><i class="bi bi-info-circle me-1"></i>Não abre se alguém da equipe já respondeu depois da última mensagem do cliente, nem abre dois chamados no mesmo atendimento (libera de novo quando a conversa é encerrada).</div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-clock me-1"></i>Expediente da equipe</div>
+                <div class="card-body">
+                    <p class="small text-secondary">Usado pela abertura automática "fora do expediente".</p>
                     <div class="form-check form-switch mb-3">
                         <input type="hidden" name="so_horario" value="0">
                         <input class="form-check-input" type="checkbox" role="switch" name="so_horario" value="1" id="soHorario" @checked($v('so_horario'))>
-                        <label class="form-check-label" for="soHorario">Só analisar sozinho dentro deste horário <span class="text-secondary small">(o botão "Analisar" funciona sempre)</span></label>
+                        <label class="form-check-label" for="soHorario">Só analisar sozinho durante o expediente <span class="text-secondary small">(não vale se a abertura automática estiver ligada; o botão "Analisar" funciona sempre)</span></label>
                     </div>
                     <div class="row g-3 align-items-end" id="blocoHorario">
                         <div class="col-sm-6">
@@ -209,8 +243,7 @@ Cliente: Já reiniciei e continua</textarea>
     faixa.addEventListener('input', function () { txt.textContent = faixa.value; });
 
     var so = document.getElementById('soHorario'), bloco = document.getElementById('blocoHorario');
-    function horario() { bloco.style.opacity = so.checked ? 1 : .5; }
-    so.addEventListener('change', horario); horario();
+
 
     var regras = document.getElementById('regras');
     document.querySelectorAll('.js-exemplo').forEach(function (b) {

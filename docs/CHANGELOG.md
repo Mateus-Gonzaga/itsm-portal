@@ -2,6 +2,13 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-03 (4) — Abertura automática de chamado pelo assistente
+- **Configurações → Assistente do WhatsApp → Abertura automática:** *Nunca* (só sugere), *Fora do expediente* (noites, fins de semana e dias não marcados) ou *Sempre*. Abre no GLPI com título, descrição, tipo, prioridade, categoria, solicitante e entidade do cliente vinculado (`App\Services\Whatsapp\AutoChamado`); registra mensagem de sistema na conversa ("Assistente abriu o chamado #N") e Auditoria (`whatsapp.auto_chamado`). Nunca escreve ao cliente.
+- Só abre quando: a sugestão passa da certeza mínima; ninguém da equipe respondeu depois da última mensagem do cliente; ainda não abriu neste atendimento (coluna `auto_ticket_at`, zerada ao encerrar); e, se marcado (padrão), o contato está vinculado a um cliente do GLPI.
+- **Tempo de espera** configurável (minutos sem o cliente escrever antes de analisar; padrão 2), no lugar dos 40 s fixos.
+- Seção de horário virou **Expediente da equipe** (usada pela abertura "fora do expediente"; "só analisar no expediente" é ignorado quando a abertura automática está ligada).
+- Testes: `tests/Feature/AutoChamadoTest.php`.
+
 ## 2026-12-03 (3) — Saldo e consumo da IA no portal
 - A Anthropic não expõe o saldo por API (só com chave de administrador, que não deve ficar no portal). O portal passa a **contar o próprio consumo**: cada análise/simulação grava os tokens informados pela API e o custo (tabela `ai_usage`, `App\Services\Whatsapp\ConsumoIa`; preços por modelo no próprio serviço). Análises resolvidas pelo filtro grátis entram com custo zero.
 - **Configurações → Assistente do WhatsApp → Créditos da IA:** saldo estimado (crédito informado − gasto desde a data da recarga), em US$ e R$, barra de saldo, quantas análises ainda cabem, gasto/tokens/análises do mês, custo médio, aviso de saldo baixo e link para o painel da Anthropic. Novos campos no formulário: crédito, data da recarga, limite do aviso e cotação.
