@@ -135,12 +135,15 @@
                         </div>
                     @else
                         <div class="wa-msg {{ $m->direction === 'in' ? 'in' : 'out' }} {{ $m->author }}">
+                            @if ($m->direction === 'in' && ! empty($m->meta['nome'] ?? $m->meta['fone'] ?? null))
+                                <div class="wa-msg-author text-secondary"><i class="bi bi-person me-1"></i>{{ $m->meta['nome'] ?? '+'.$m->meta['fone'] }}</div>
+                            @endif
                             @if ($m->direction !== 'in')
                                 <div class="wa-msg-author">
                                     @if ($m->author === 'assistente')
                                         <i class="bi bi-robot me-1"></i>Assistente
                                     @else
-                                        <i class="bi bi-person-badge me-1"></i>{{ $m->user?->name ?? 'Equipe' }}
+                                        <i class="bi bi-person-badge me-1"></i>{{ $m->user?->name ?? ($m->meta['nome'] ?? 'Equipe') }}
                                     @endif
                                 </div>
                             @endif

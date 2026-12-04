@@ -82,7 +82,7 @@ class Triagem
         $linhas = $msgs->map(fn ($m) => [
             'quem' => $m->author === 'cliente' ? 'cliente' : 'equipe',
             'quando' => $m->created_at->format('d/m H:i'),
-            'texto' => $m->body ?: '('.($m->media_type ?: 'mídia').')',
+            'texto' => (! empty($m->meta['nome']) && $c->isGroup() ? '['.$m->meta['nome'].'] ' : '').($m->body ?: '('.($m->media_type ?: 'mídia').')'),
         ])->all();
 
         $r = $this->consultar($linhas, $cfg, 'analise');

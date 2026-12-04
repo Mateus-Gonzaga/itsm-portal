@@ -103,6 +103,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/tecnicos', TechniciansController::class)->middleware('role:gestor')->name('modules.technicians');
     Route::get('/auditoria', [AuditController::class, 'index'])->middleware('role:gestor')->name('modules.audit');
     Route::get('/configuracoes', fn () => view('modules.settings'))->name('modules.settings');
+    Route::middleware('role:gestor')->prefix('configuracoes/whatsapp-grupos')->name('settings.whatsapp-grupos')->group(function () {
+        Route::get('/', [\App\Http\Controllers\WhatsappGruposController::class, 'edit']);
+        Route::put('/', [\App\Http\Controllers\WhatsappGruposController::class, 'update'])->name('.update');
+    });
     Route::middleware('role:gestor')->prefix('configuracoes/assistente')->name('settings.assistente')->group(function () {
         Route::put('/chave', [\App\Http\Controllers\AssistenteController::class, 'chave'])->name('.chave');
         Route::get('/', [\App\Http\Controllers\AssistenteController::class, 'edit']);

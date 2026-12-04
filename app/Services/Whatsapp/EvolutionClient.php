@@ -95,11 +95,24 @@ class EvolutionClient
     public function sendText(string $phone, string $text): ?string
     {
         $r = $this->http()->post('/message/sendText/'.$this->instance(), [
-            'number' => preg_replace('/\D/', '', $phone),
+            'number' => str_contains($phone, '@') ? $phone : preg_replace('/\D/', '', $phone),
             'text' => $text,
         ])->throw();
 
         return $r->json('key.id');
+    }
+
+    /**
+     * Grupos de que o número da FL participa.
+     *
+     * @return list<array{jid: string, nome: string}>
+     */
+    public function grupos(): array
+    {
+        $r = $this->http()->timeout(20)->get('/group/fetchAllGroups/'.$this->instance(), ['getParticipants' => 'false'])->throw();
+
+        return collect((array) $r->json())->map(fn ($g) => ['jid' => (string) ($g['id'] ?? ''), 'nome' => (string) ($g['subject'] ?? '')])
+            ->filter(fn ($g) => str_ends_with($g['jid'], '@g.us'))->sortBy('nome')->values()->all();
     }
 
     /** Link (temporário) da foto de perfil do contato, ou null se ele não tiver/ocultar. */

@@ -71,6 +71,16 @@
                     <a href="{{ route('settings.assistente') }}" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-sliders me-1"></i>Configurar</a>
                 </div>
             </div>
+
+            {{-- WhatsApp: equipe e grupos --}}
+            @php $wg = \App\Services\Whatsapp\GruposConfig::atual(); @endphp
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-people me-1"></i> WhatsApp: equipe e grupos</div>
+                <div class="card-body d-flex justify-content-between align-items-center gap-3">
+                    <div class="small text-muted">{{ count($wg['equipe']) }} número(s) da equipe · {{ count($wg['grupos']) }} grupo(s) monitorado(s)</div>
+                    <a href="{{ route('settings.whatsapp-grupos') }}" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-sliders me-1"></i>Configurar</a>
+                </div>
+            </div>
         @endif
 
         {{-- Notificações --}}

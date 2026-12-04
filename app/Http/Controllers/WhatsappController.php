@@ -378,9 +378,7 @@ class WhatsappController extends Controller
     /** "Recebido pelo WhatsApp de Nome (número)"; sem nome de contato, só o número. */
     private function origem(WhatsappConversation $c): string
     {
-        $nome = trim((string) ($c->contact_name ?: $c->glpi_user_name));
-
-        return 'Recebido pelo WhatsApp de '.($nome !== '' ? "{$nome} ({$c->formattedPhone()})" : $c->formattedPhone());
+        return $c->origemTexto();
     }
 
     // ------------------------------------------------------------------

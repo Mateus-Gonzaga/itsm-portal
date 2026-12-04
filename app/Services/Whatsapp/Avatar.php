@@ -22,7 +22,7 @@ class Avatar
     /** Atualiza a foto se estiver vencida. Nunca lança erro (foto é cosmética). */
     public function atualizarSeVencida(WhatsappConversation $c, bool $forcar = false): void
     {
-        if (! config('whatsapp.connected') || ! $this->evolution->configured()) {
+        if ($c->isGroup() || ! config('whatsapp.connected') || ! $this->evolution->configured()) {
             return;
         }
         if (! $forcar && $c->avatar_checked_at && $c->avatar_checked_at->gt(now()->subDays(self::VALIDADE_DIAS))) {

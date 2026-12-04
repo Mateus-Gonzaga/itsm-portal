@@ -53,8 +53,7 @@ class AutoChamado
     /** Abre o chamado. Retorna o número ou null se falhar. */
     public function abrir(WhatsappConversation $c, array $r): ?int
     {
-        $nome = trim((string) ($c->contact_name ?: $c->glpi_user_name));
-        $origem = 'Recebido pelo WhatsApp de '.($nome !== '' ? "{$nome} ({$c->formattedPhone()})" : $c->formattedPhone());
+        $origem = $c->origemTexto();
 
         $entidade = null;
         if ($c->glpi_user_id) {

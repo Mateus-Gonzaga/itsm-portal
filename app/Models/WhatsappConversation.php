@@ -52,8 +52,33 @@ class WhatsappConversation extends Model
     }
 
     /** 5561999990000 → +55 (61) 99999-0000 */
+    /** Linha "Recebido pelo WhatsApp de ..." usada na descrição dos chamados. */
+    public function origemTexto(): string
+    {
+        if ($this->isGroup()) {
+            $m = $this->messages()->where('author', 'cliente')->reorder()->latest('id')->first();
+            $quem = trim((string) ($m?->meta['nome'] ?? ''));
+            $fone = (string) ($m?->meta['fone'] ?? '');
+            $fone = $fone !== '' ? (new self(['phone' => $fone]))->formattedPhone() : '';
+            $por = $quem !== '' ? $quem.($fone !== '' ? " ({$fone})" : '') : $fone;
+
+            return 'Recebido no grupo "'.($this->contact_name ?: 'WhatsApp').'" do WhatsApp'.($por !== '' ? ", enviado por {$por}" : '');
+        }
+        $nome = trim((string) ($this->contact_name ?: $this->glpi_user_name));
+
+        return 'Recebido pelo WhatsApp de '.($nome !== '' ? "{$nome} ({$this->formattedPhone()})" : $this->formattedPhone());
+    }
+
+    public function isGroup(): bool
+    {
+        return str_ends_with((string) $this->phone, '@g.us');
+    }
+
     public function formattedPhone(): string
     {
+        if ($this->isGroup()) {
+            return 'Grupo do WhatsApp';
+        }
         $d = preg_replace('/\D/', '', (string) $this->phone);
         if (strlen($d) === 13 && str_starts_with($d, '55')) {
             return '+55 ('.substr($d, 2, 2).') '.substr($d, 4, 5).'-'.substr($d, 9);

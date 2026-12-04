@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Trata os eventos que a Evolution API envia ao webhook do portal:
  * mensagens novas (do cliente ou enviadas pelo celular da FL), status de
- * entrega/leitura e estado da conexão. Ignora grupos e status.
+ * entrega/leitura e estado da conexão. Grupos só os cadastrados (GruposConfig);
+ * números da equipe no privado são ignorados.
  */
 class Recebimento
 {
@@ -39,15 +40,46 @@ class Recebimento
         $key = (array) ($data['key'] ?? []);
         $jid = (string) ($key['remoteJid'] ?? '');
 
-        // Grupos, status e transmissões ficam fora do CRM.
-        if ($jid === '' || str_ends_with($jid, '@g.us') || str_ends_with($jid, '@broadcast') || str_contains($jid, 'status@')) {
+        // Status e transmissões ficam fora do CRM.
+        if ($jid === '' || str_ends_with($jid, '@broadcast') || str_contains($jid, 'status@')) {
             return;
         }
-        // Contas novas do WhatsApp usam "@lid": o número real vem em remoteJidAlt / senderPn.
-        if (str_ends_with($jid, '@lid')) {
-            $jid = (string) ($key['remoteJidAlt'] ?? $key['senderPn'] ?? $data['senderPn'] ?? '');
+        $deMim = (bool) ($key['fromMe'] ?? false);
+        $cfgG = GruposConfig::atual();
+        $grupo = null;
+        $autorNome = null;
+        $autorFone = null;
+        $papel = $deMim ? 'equipe' : 'cliente';
+
+        if (str_ends_with($jid, '@g.us')) {
+            // Grupo: só os cadastrados; quem escreveu vem em participant (ou participantAlt se for @lid).
+            $grupo = GruposConfig::grupo($jid, $cfgG);
+            if ($grupo === null) {
+                return;
+            }
+            $part = (string) ($key['participant'] ?? $data['participant'] ?? '');
+            if (str_ends_with($part, '@lid')) {
+                $part = (string) ($key['participantAlt'] ?? $key['participantPn'] ?? $data['participantPn'] ?? $part);
+            }
+            $autorFone = GruposConfig::digitos(strstr($part, '@', true) ?: $part);
+            $autorNome = $deMim ? null : ($data['pushName'] ?? null);
+            if (! $deMim) {
+                $papel = GruposConfig::papelNoGrupo($grupo, $autorFone, $cfgG);
+                if ($papel === null) {
+                    return; // grupo interno: só os remetentes escolhidos (ex.: o chefe)
+                }
+            }
+            $phone = $jid; // a conversa é o grupo
+        } else {
+            // Contas novas do WhatsApp usam "@lid": o número real vem em remoteJidAlt / senderPn.
+            if (str_ends_with($jid, '@lid')) {
+                $jid = (string) ($key['remoteJidAlt'] ?? $key['senderPn'] ?? $data['senderPn'] ?? '');
+            }
+            $phone = preg_replace('/\D/', '', strstr($jid, '@', true) ?: $jid);
+            if (! $deMim && GruposConfig::daEquipe($phone, $cfgG)) {
+                return; // número da equipe no privado não é demanda
+            }
         }
-        $phone = preg_replace('/\D/', '', strstr($jid, '@', true) ?: $jid);
         $waId = (string) ($key['id'] ?? '');
         if ($phone === '' || $waId === '') {
             return;
@@ -61,30 +93,36 @@ class Recebimento
             return; // reações, mensagens apagadas, protocolo…
         }
 
-        $deMim = (bool) ($key['fromMe'] ?? false);
         $quando = isset($data['messageTimestamp']) ? Carbon::createFromTimestamp((int) $data['messageTimestamp'], config('app.timezone')) : now();
 
         $conversa = WhatsappConversation::firstOrCreate(['phone' => $phone], [
-            'contact_name' => $deMim ? null : ($data['pushName'] ?? null),
+            'contact_name' => $grupo ? ($grupo['nome'] ?: 'Grupo') : ($deMim ? null : ($data['pushName'] ?? null)),
             'status' => 'aguardando',
         ]);
-        if (! $deMim && ! $conversa->contact_name && ! empty($data['pushName'])) {
+        if ($grupo && $grupo['nome'] && $conversa->contact_name !== $grupo['nome']) {
+            $conversa->contact_name = $grupo['nome'];
+        } elseif (! $grupo && ! $deMim && ! $conversa->contact_name && ! empty($data['pushName'])) {
             $conversa->contact_name = (string) $data['pushName'];
         }
 
+        $meta = $deMim ? ['origem' => 'celular'] : null;
+        if ($grupo && ! $deMim) {
+            $meta = array_filter(['origem' => $papel === 'equipe' ? 'grupo' : null, 'nome' => $autorNome, 'fone' => $autorFone]);
+        }
+        $deEquipe = $papel === 'equipe';
         WhatsappMessage::create([
             'whatsapp_conversation_id' => $conversa->id,
-            'direction' => $deMim ? 'out' : 'in',
-            'author' => $deMim ? 'equipe' : 'cliente',  // fromMe = respondido pelo celular da FL
+            'direction' => $deEquipe ? 'out' : 'in',
+            'author' => $deEquipe ? 'equipe' : 'cliente',  // fromMe = respondido pelo celular da FL
             'body' => $texto,
             'media_type' => $midia,
-            'delivery' => $deMim ? 'enviada' : 'local',
+            'delivery' => $deEquipe ? 'enviada' : 'local',
             'wa_message_id' => $waId,
-            'meta' => $deMim ? ['origem' => 'celular'] : null,
+            'meta' => $meta,
         ])->forceFill(['created_at' => $quando])->save();
 
         $conversa->last_message_at = $quando;
-        if (! $deMim) {
+        if (! $deEquipe) {
             $conversa->unread = $conversa->unread + 1;
             // Cliente voltou a falar numa conversa encerrada: reabre para a equipe.
             if ($conversa->status === 'encerrada') {
@@ -97,6 +135,9 @@ class Recebimento
 
         // Foto de perfil: busca depois de responder ao webhook (não atrasa o recebimento).
         $id = $conversa->id;
+        if ($grupo) {
+            return;
+        }
         dispatch(function () use ($id) {
             if ($c = WhatsappConversation::find($id)) {
                 app(Avatar::class)->atualizarSeVencida($c);
