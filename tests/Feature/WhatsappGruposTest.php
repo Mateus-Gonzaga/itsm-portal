@@ -29,6 +29,7 @@ class WhatsappGruposTest extends TestCase
         config(['whatsapp.webhook_token' => $this->token, 'whatsapp.evolution.url' => 'http://evolution:8080', 'whatsapp.evolution.api_key' => 'k']);
         AppSetting::put(GruposConfig::CHAVE, [
             'equipe' => ['61911112222', '5561933334444'],
+            'nomes' => ['61955556666' => 'Halley Santos'],
             'grupos' => [
                 ['jid' => $this->gCliente, 'nome' => 'TI Drogaria X', 'tipo' => 'cliente', 'remetentes' => []],
                 ['jid' => $this->gInterno, 'nome' => 'Demandas internas', 'tipo' => 'interno', 'remetentes' => ['61955556666']],
@@ -80,6 +81,7 @@ class WhatsappGruposTest extends TestCase
 
         $this->enviar('I2', $this->gInterno, 'Mateus, instala o leitor na loja 5', '5561955556666', 'Chefe');
         $this->assertSame(1, WhatsappMessage::where('author', 'cliente')->count());
+        $this->assertSame('Halley Santos', WhatsappMessage::first()->meta['nome']);
     }
 
     public function test_grupo_nao_cadastrado_e_ignorado(): void
@@ -101,8 +103,9 @@ class WhatsappGruposTest extends TestCase
 
         $this->actingAs($g)->put('/configuracoes/whatsapp-grupos', [
             'equipe' => "61 91111-2222\n61911112222",
-            'grupos' => [['jid' => $this->gInterno, 'nome' => 'Internas', 'tipo' => 'interno', 'remetentes' => '61 95555-6666']],
+            'grupos' => [['jid' => $this->gInterno, 'nome' => 'Internas', 'tipo' => 'interno', 'remetentes' => '61 95555-6666 Halley Santos']],
         ])->assertRedirect();
+        $this->assertSame('Halley Santos', GruposConfig::nome('5561955556666'));
         $cfg = GruposConfig::atual();
         $this->assertSame(['61911112222'], $cfg['equipe']);
         $this->assertSame(['61955556666'], $cfg['grupos'][0]['remetentes']);

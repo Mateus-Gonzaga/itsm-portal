@@ -62,7 +62,7 @@ class Recebimento
                 $part = (string) ($key['participantAlt'] ?? $key['participantPn'] ?? $data['participantPn'] ?? $part);
             }
             $autorFone = GruposConfig::digitos(strstr($part, '@', true) ?: $part);
-            $autorNome = $deMim ? null : ($data['pushName'] ?? null);
+            $autorNome = $deMim ? null : (GruposConfig::nome($autorFone, $cfgG) ?? $data['pushName'] ?? null);
             if (! $deMim) {
                 $papel = GruposConfig::papelNoGrupo($grupo, $autorFone, $cfgG);
                 if ($papel === null) {

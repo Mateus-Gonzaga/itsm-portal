@@ -25,7 +25,7 @@
         </div>
         <div class="col-12 g-remetentes">
             <label class="form-label small mb-1">Números autorizados neste grupo (um por linha)</label>
-            <textarea name="grupos[{{ $i }}][remetentes]" rows="2" class="form-control form-control-sm font-monospace" placeholder="61999990000">{{ is_array($g['remetentes']) ? implode("\n", $g['remetentes']) : $g['remetentes'] }}</textarea>
+            <textarea name="grupos[{{ $i }}][remetentes]" rows="2" class="form-control form-control-sm font-monospace" placeholder="61 9100-6014 Halley Santos">{{ is_array($g['remetentes']) ? implode("\n", $g['remetentes']) : $g['remetentes'] }}</textarea>
         </div>
     </div>
 </div>

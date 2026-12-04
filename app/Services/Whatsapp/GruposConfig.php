@@ -21,7 +21,7 @@ class GruposConfig
     {
         $v = (array) AppSetting::get(self::CHAVE, []);
 
-        return ['equipe' => array_values((array) ($v['equipe'] ?? [])), 'grupos' => array_values((array) ($v['grupos'] ?? []))];
+        return ['equipe' => array_values((array) ($v['equipe'] ?? [])), 'grupos' => array_values((array) ($v['grupos'] ?? [])), 'nomes' => (array) ($v['nomes'] ?? [])];
     }
 
     /** Só dígitos. */
@@ -90,10 +90,52 @@ class GruposConfig
         return self::daEquipe($remetente, $cfg) ? 'equipe' : 'cliente';
     }
 
+    /** Nome cadastrado para o número (equipe ou autorizado), ou null. */
+    public static function nome(string $numero, ?array $cfg = null): ?string
+    {
+        foreach (($cfg ?? self::atual())['nomes'] as $n => $nome) {
+            if (self::mesmoNumero($numero, (string) $n)) {
+                return $nome;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Lê linhas "61 9100-6014 Halley Santos" → [número => nome] (nome opcional).
+     *
+     * @return array<string, string>
+     */
+    public static function nomesDe(?string $texto): array
+    {
+        $out = [];
+        foreach (preg_split('/\r?\n/', (string) $texto) as $l) {
+            $num = self::digitos($l);
+            $nome = trim(preg_replace('/[\d()+\-.,;]+/', ' ', $l));
+            $nome = trim(preg_replace('/\s+/', ' ', $nome));
+            if (strlen($num) >= 8 && $nome !== '') {
+                $out[$num] = $nome;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Volta para o formulário: "número nome" por linha.
+     *
+     * @param  list<string>  $numeros
+     */
+    public static function texto(array $numeros, ?array $cfg = null): string
+    {
+        return collect($numeros)->map(fn ($n) => trim($n.' '.(self::nome($n, $cfg) ?? '')))->implode("\n");
+    }
+
     /** Converte "um por linha / vírgula" em lista de números (só dígitos, sem repetidos). */
     public static function lista(?string $texto): array
     {
-        return collect(preg_split('/[\r\n,;]+/', (string) $texto))
+        return collect(preg_split('/[\r\n;]+/', (string) $texto))
             ->map(fn ($n) => self::digitos($n))->filter(fn ($n) => strlen($n) >= 8)->unique()->values()->all();
     }
 }

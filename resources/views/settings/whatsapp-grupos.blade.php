@@ -2,7 +2,7 @@
 @section('title', 'WhatsApp: equipe e grupos')
 @section('content')
 @php
-    $gruposForm = old('grupos', collect($cfg['grupos'])->map(fn ($g) => $g + ['remetentes' => implode("\n", $g['remetentes'] ?? [])])->all());
+    $gruposForm = old('grupos', collect($cfg['grupos'])->map(fn ($g) => ['remetentes' => \App\Services\Whatsapp\GruposConfig::texto($g['remetentes'] ?? [], $cfg)] + $g)->all());
     $nomes = collect($disponiveis)->pluck('nome', 'jid');
 @endphp
 
@@ -21,8 +21,8 @@
             <div class="card">
                 <div class="card-header"><i class="bi bi-person-badge me-1"></i> Números da equipe</div>
                 <div class="card-body">
-                    <p class="small text-secondary">Um por linha, com DDD (ex.: <code>61 99999-0000</code>). No privado, mensagens desses números <strong>não</strong> viram demanda. Nos grupos de cliente, aparecem como fala da equipe.</p>
-                    <textarea name="equipe" rows="10" class="form-control font-monospace @error('equipe') is-invalid @enderror" placeholder="61999990000">{{ old('equipe', implode("\n", $cfg['equipe'])) }}</textarea>
+                    <p class="small text-secondary">Um por linha, com DDD e, se quiser, o nome (ex.: <code>61 9458-3192 João Fourline</code>). No privado, mensagens desses números <strong>não</strong> viram demanda. Nos grupos de cliente, aparecem como fala da equipe.</p>
+                    <textarea name="equipe" rows="10" class="form-control font-monospace @error('equipe') is-invalid @enderror" placeholder="61 9458-3192 João Fourline">{{ old('equipe', \App\Services\Whatsapp\GruposConfig::texto($cfg['equipe'], $cfg)) }}</textarea>
                 </div>
             </div>
         </div>

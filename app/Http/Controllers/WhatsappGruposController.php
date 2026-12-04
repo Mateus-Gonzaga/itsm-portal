@@ -47,7 +47,11 @@ class WhatsappGruposController extends Controller
             return back()->withInput()->withErrors(['grupos' => "O grupo interno \"{$sem['nome']}\" precisa de pelo menos um número autorizado."]);
         }
 
-        $cfg = ['equipe' => GruposConfig::lista($d['equipe'] ?? ''), 'grupos' => $grupos->all()];
+        $nomes = GruposConfig::nomesDe($d['equipe'] ?? '');
+        foreach ($d['grupos'] ?? [] as $g) {
+            $nomes += GruposConfig::nomesDe($g['remetentes'] ?? '');
+        }
+        $cfg = ['equipe' => GruposConfig::lista($d['equipe'] ?? ''), 'grupos' => $grupos->all(), 'nomes' => $nomes];
         AppSetting::put(GruposConfig::CHAVE, $cfg, $request->user()->id);
         AuditLog::record('whatsapp.grupos', 'Alterou equipe e grupos do WhatsApp ('.count($cfg['equipe']).' número(s) da equipe, '.count($cfg['grupos']).' grupo(s))');
 
