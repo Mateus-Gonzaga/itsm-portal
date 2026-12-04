@@ -11,9 +11,24 @@
 
 <div class="mb-3"><a href="{{ route('modules.settings') }}" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Configurações</a></div>
 
-@unless ($temChave)
-    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>Falta a chave da Anthropic (<code>ANTHROPIC_API_KEY</code>) no <code>.env</code>. Sem ela o assistente não roda.</div>
-@endunless
+@if ($chaveNoEnv)
+    <div class="small text-secondary mb-3"><i class="bi bi-key me-1"></i>Chave da Anthropic definida no <code>.env</code> do servidor.</div>
+@else
+    <form method="POST" action="{{ route('settings.assistente.chave') }}" class="card mb-4 {{ $temChave ? '' : 'border-warning' }}">
+        @csrf @method('PUT')
+        <div class="card-body">
+            <div class="fw-semibold mb-1"><i class="bi bi-key me-1"></i>Chave da Anthropic</div>
+            <div class="small text-secondary mb-2">
+                {{ $temChave ? 'Chave salva (guardada criptografada, não é exibida). Cole outra para trocar.' : 'Sem a chave o assistente não roda. Crie em platform.claude.com → API keys e cole aqui.' }}
+            </div>
+            <div class="input-group">
+                <input type="password" name="chave" class="form-control @error('chave') is-invalid @enderror" placeholder="sk-ant-..." autocomplete="off">
+                <button class="btn btn-primary">Salvar chave</button>
+                @error('chave')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+        </div>
+    </form>
+@endif
 
 <form method="POST" action="{{ route('settings.assistente.update') }}" id="formAssistente">
     @csrf @method('PUT')

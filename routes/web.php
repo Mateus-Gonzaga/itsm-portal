@@ -104,6 +104,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/auditoria', [AuditController::class, 'index'])->middleware('role:gestor')->name('modules.audit');
     Route::get('/configuracoes', fn () => view('modules.settings'))->name('modules.settings');
     Route::middleware('role:gestor')->prefix('configuracoes/assistente')->name('settings.assistente')->group(function () {
+        Route::put('/chave', [\App\Http\Controllers\AssistenteController::class, 'chave'])->name('.chave');
         Route::get('/', [\App\Http\Controllers\AssistenteController::class, 'edit']);
         Route::put('/', [\App\Http\Controllers\AssistenteController::class, 'update'])->name('.update');
         Route::post('/simular', [\App\Http\Controllers\AssistenteController::class, 'simular'])->middleware('throttle:20,1')->name('.simular');

@@ -14,6 +14,23 @@ class AssistenteConfig
     public const CHAVE = 'whatsapp.assistente';
 
     /** @return array{ligado:bool,confianca:int,regras:string,ignorar:string,so_horario:bool,hora_inicio:string,hora_fim:string,dias:array<int>} */
+    public const CHAVE_API = 'whatsapp.anthropic_key';
+
+    /** Chave da Anthropic: a do .env tem prioridade; senão a colada na tela (guardada criptografada). */
+    public static function chaveApi(): string
+    {
+        $env = (string) config('whatsapp.triagem.api_key');
+        if ($env !== '') {
+            return $env;
+        }
+        $enc = \App\Models\AppSetting::get(self::CHAVE_API);
+        try {
+            return is_string($enc) && $enc !== '' ? \Illuminate\Support\Facades\Crypt::decryptString($enc) : '';
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
     public static function atual(): array
     {
         return array_merge(self::padrao(), (array) AppSetting::get(self::CHAVE, []));

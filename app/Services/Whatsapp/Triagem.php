@@ -34,7 +34,7 @@ class Triagem
     {
         $cfg ??= AssistenteConfig::atual();
 
-        return (string) config('whatsapp.triagem.api_key') !== ''
+        return AssistenteConfig::chaveApi() !== ''
             && config('whatsapp.triagem.modo') !== 'desligado'
             && ! empty($cfg['ligado']);
     }
@@ -119,7 +119,7 @@ class Triagem
         $conversa = collect($linhas)->map(fn ($l) => '['.($l['quando'] ?? '').'] '.($l['quem'] === 'cliente' ? 'CLIENTE' : 'FOURLINE').': '.$l['texto'])->implode("\n");
 
         try {
-            $client = new Client(apiKey: (string) config('whatsapp.triagem.api_key'));
+            $client = new Client(apiKey: AssistenteConfig::chaveApi());
             $resp = $client->messages->create(
                 model: (string) config('whatsapp.triagem.modelo'),
                 maxTokens: 2000,

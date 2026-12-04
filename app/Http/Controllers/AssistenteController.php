@@ -21,7 +21,8 @@ class AssistenteController extends Controller
         return view('settings.assistente', [
             'cfg' => $cfg = AssistenteConfig::atual(),
             'consumo' => \App\Services\Whatsapp\ConsumoIa::resumo($cfg),
-            'temChave' => (string) config('whatsapp.triagem.api_key') !== '',
+            'chaveNoEnv' => (string) config('whatsapp.triagem.api_key') !== '',
+            'temChave' => AssistenteConfig::chaveApi() !== '',
             'modelo' => config('whatsapp.triagem.modelo'),
             'alteradoEm' => $salvo?->updated_at,
             'alteradoPor' => $salvo?->updated_by ? \App\Models\User::find($salvo->updated_by)?->name : null,
@@ -40,12 +41,24 @@ class AssistenteController extends Controller
         return redirect()->route('settings.assistente')->with('status', 'Condições do assistente salvas.');
     }
 
+    /** Guarda (criptografada) a chave da Anthropic colada na tela. Nunca é exibida de volta. */
+    public function chave(Request $request): RedirectResponse
+    {
+        $d = $request->validate(['chave' => ['nullable', 'string', 'max:300', 'regex:/^sk-ant-[A-Za-z0-9_\-]+$/']],
+            ['chave.regex' => 'A chave da Anthropic começa com sk-ant-.']);
+        $nova = trim((string) ($d['chave'] ?? ''));
+        AppSetting::put(AssistenteConfig::CHAVE_API, $nova === '' ? '' : \Illuminate\Support\Facades\Crypt::encryptString($nova), $request->user()->id);
+        AuditLog::record('whatsapp.assistente', $nova === '' ? 'Removeu a chave da Anthropic' : 'Trocou a chave da Anthropic');
+
+        return redirect()->route('settings.assistente')->with('status', $nova === '' ? 'Chave removida.' : 'Chave da Anthropic salva.');
+    }
+
     /** Testa as condições do formulário (mesmo sem salvar) numa conversa colada. Não grava nada. */
     public function simular(Request $request, Triagem $triagem): JsonResponse
     {
         $cfg = $this->validar($request);
         $request->validate(['conversa' => ['required', 'string', 'max:4000']]);
-        if ((string) config('whatsapp.triagem.api_key') === '') {
+        if (AssistenteConfig::chaveApi() === '') {
             return response()->json(['erro' => 'Falta a chave da Anthropic no .env.'], 422);
         }
 
