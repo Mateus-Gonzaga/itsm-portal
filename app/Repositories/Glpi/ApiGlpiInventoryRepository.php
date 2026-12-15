@@ -15,7 +15,7 @@ use RuntimeException;
 class ApiGlpiInventoryRepository implements GlpiInventoryRepositoryInterface
 {
     /** itemtype => [label, icon, campo do modelo]. */
-    private const TYPES = [
+    public const TYPES = [
         'Computer' => ['label' => 'Computadores', 'icon' => 'bi-pc-display', 'model' => 'computermodels_id'],
         'Monitor' => ['label' => 'Monitores', 'icon' => 'bi-display', 'model' => 'monitormodels_id'],
         'Printer' => ['label' => 'Impressoras', 'icon' => 'bi-printer', 'model' => 'printermodels_id'],
