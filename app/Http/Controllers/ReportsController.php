@@ -112,7 +112,8 @@ class ReportsController extends Controller
             ]);
         }
 
-        $file = 'relatorio-'.$tipo.'-'.$f['de']->format('Ymd').'-'.$f['ate']->format('Ymd').'.csv';
+        $file = ($f['cliente'] !== '' ? \App\Support\ClientName::arquivo($f['cliente']).' - '.$tipo : 'relatorio-'.$tipo)
+            .'-'.$f['de']->format('Ymd').'-'.$f['ate']->format('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($header, $rows) {
             $out = fopen('php://output', 'w');

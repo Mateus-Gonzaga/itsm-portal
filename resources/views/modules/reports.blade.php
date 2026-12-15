@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Relatórios')
+@section('title', ($f['cliente'] ?? '') !== '' ? \App\Support\ClientName::arquivo($f['cliente']) : 'Relatórios')
 
 @push('head')
 <style>
