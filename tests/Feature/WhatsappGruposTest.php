@@ -84,6 +84,26 @@ class WhatsappGruposTest extends TestCase
         $this->assertSame('Halley Santos', WhatsappMessage::first()->meta['nome']);
     }
 
+    public function test_reconhece_autorizado_pelo_whatsapp_web_e_por_lid(): void
+    {
+        Http::fake(['*/group/participants/*' => Http::response(['participants' => [
+            ['id' => '999888777@lid', 'phoneNumber' => '556155556666@s.whatsapp.net'],
+            ['id' => '111222333@lid', 'phoneNumber' => '5561977778888@s.whatsapp.net'],
+        ]])]);
+        $fala = fn (string $id, array $key) => $this->postJson('/webhooks/whatsapp/'.$this->token, ['event' => 'messages.upsert', 'data' => [
+            'key' => ['remoteJid' => $this->gInterno, 'fromMe' => false, 'id' => $id] + $key,
+            'pushName' => 'X', 'message' => ['conversation' => 'demanda '.$id], 'messageTimestamp' => now()->getTimestamp(),
+        ]])->assertOk();
+
+        $fala('W1', ['participant' => '5561955556666:12@s.whatsapp.net']);                                        // WhatsApp Web
+        $fala('W2', ['participant' => '999888777:5@lid', 'participantAlt' => '556155556666:5@s.whatsapp.net']);   // LID com número
+        $fala('W3', ['participant' => '999888777@lid']);                                                          // LID sem número
+        $fala('W4', ['participant' => '111222333@lid']);                                                          // outra pessoa
+        $this->assertSame(['W1', 'W2', 'W3'], WhatsappMessage::orderBy('id')->pluck('wa_message_id')->all());
+        $this->assertSame('Halley Santos', WhatsappMessage::latest('id')->first()->meta['nome']);
+        $this->assertSame('5561977778888', cache(\App\Services\Whatsapp\Recebimento::CACHE_IGNORADAS)[0]['fone']);
+    }
+
     public function test_grupo_nao_cadastrado_e_ignorado(): void
     {
         $this->enviar('X1', '120363999999999999@g.us', 'qualquer coisa', '5561977778888');

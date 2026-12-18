@@ -2,6 +2,11 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-18 (2) — Grupo interno ignorava o chefe no WhatsApp Web
+- **Corrigido:** o número vinha com o código do aparelho (`5561…:5@…`) e não batia com o autorizado; agora é removido (grupos e privado). Quem chega só como `@lid` é resolvido pela lista de participantes do grupo.
+- **Configurações → WhatsApp: equipe e grupos:** lista das últimas falas ignoradas no grupo interno (nome e número, sem o texto).
+- Comando `whatsapp:diagnostico` (`bash scripts/whatsapp.sh`): conexão, grupos e últimas mensagens de grupo que chegaram à Evolution; com `--recuperar`, reprocessa as das últimas 24 h que o portal não gravou.
+
 ## 2026-12-18 — Lembrete automático no grupo interno
 - **Configurações → WhatsApp: equipe e grupos → Lembrete para atualizar os chamados:** o portal pede no grupo interno ("Demandas") a atualização dos chamados, às **12:00 e 18:00** todos os dias (padrão; horários, dias, texto e grupo editáveis), com a contagem de chamados em aberto, atrasados e sem técnico. Botão **Enviar agora**.
 - `App\Services\Whatsapp\Lembrete` + comando `whatsapp:lembrete` (a cada minuto no agendador; `--simular` só mostra). Uma vez por horário, mesmo com deploy no meio; com o WhatsApp fora do ar tenta por 30 min. Só vai para grupo do tipo interno. Texto fixo, não usa a IA.

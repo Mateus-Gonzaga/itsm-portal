@@ -115,6 +115,21 @@ class EvolutionClient
             ->filter(fn ($g) => str_ends_with($g['jid'], '@g.us'))->sortBy('nome')->values()->all();
     }
 
+    /**
+     * Participantes de um grupo: id interno (@lid) → número.
+     *
+     * @return array<string, string>
+     */
+    public function numerosDoGrupo(string $jid): array
+    {
+        $r = $this->http()->timeout(8)->get('/group/participants/'.$this->instance(), ['groupJid' => $jid])->throw();
+        $so = fn ($v) => preg_replace('/\D/', '', preg_replace('/[:@].*$/', '', (string) $v));
+
+        return collect((array) $r->json('participants'))
+            ->filter(fn ($p) => str_ends_with((string) ($p['id'] ?? ''), '@lid') && ! empty($p['phoneNumber']))
+            ->mapWithKeys(fn ($p) => ['' .$so($p['id']) => $so($p['phoneNumber'])])->all();
+    }
+
     /** Link (temporário) da foto de perfil do contato, ou null se ele não tiver/ocultar. */
     public function profilePictureUrl(string $phone): ?string
     {

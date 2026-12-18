@@ -20,6 +20,8 @@ class Recebimento
 
     public const CACHE_MUDANCA = 'whatsapp:ultima_mudanca';
 
+    public const CACHE_IGNORADAS = 'whatsapp:grupo_ignoradas';
+
     /** @param array<string, mixed> $payload */
     public function processar(array $payload): void
     {
@@ -58,14 +60,17 @@ class Recebimento
                 return;
             }
             $part = (string) ($key['participant'] ?? $data['participant'] ?? '');
+            $autorFone = $this->numero($part);
             if (str_ends_with($part, '@lid')) {
-                $part = (string) ($key['participantAlt'] ?? $key['participantPn'] ?? $data['participantPn'] ?? $part);
+                $alt = (string) ($key['participantAlt'] ?? $key['participantPn'] ?? $data['participantPn'] ?? '');
+                $autorFone = $alt !== '' ? $this->numero($alt) : ($this->numeroDoLid($jid, $part) ?? '');
             }
-            $autorFone = GruposConfig::digitos(strstr($part, '@', true) ?: $part);
             $autorNome = $deMim ? null : (GruposConfig::nome($autorFone, $cfgG) ?? $data['pushName'] ?? null);
             if (! $deMim) {
                 $papel = GruposConfig::papelNoGrupo($grupo, $autorFone, $cfgG);
                 if ($papel === null) {
+                    $this->anotarIgnorada($grupo, $autorFone, (string) ($data['pushName'] ?? ''));
+
                     return; // grupo interno: só os remetentes escolhidos (ex.: o chefe)
                 }
             }
@@ -75,7 +80,7 @@ class Recebimento
             if (str_ends_with($jid, '@lid')) {
                 $jid = (string) ($key['remoteJidAlt'] ?? $key['senderPn'] ?? $data['senderPn'] ?? '');
             }
-            $phone = preg_replace('/\D/', '', strstr($jid, '@', true) ?: $jid);
+            $phone = $this->numero($jid);
             if (! $deMim && GruposConfig::daEquipe($phone, $cfgG)) {
                 return; // número da equipe no privado não é demanda
             }
@@ -146,6 +151,38 @@ class Recebimento
                 app(Avatar::class)->atualizarSeVencida($c);
             }
         })->afterResponse();
+    }
+
+    /** "5561999990000:5@s.whatsapp.net" → "5561999990000" (":5" é o aparelho: WhatsApp Web, computador…). */
+    private function numero(string $jid): string
+    {
+        return GruposConfig::digitos(preg_replace('/[:@].*$/', '', $jid));
+    }
+
+    /** Número real de um "@lid" pela lista de participantes do grupo (cache de 6 h). */
+    private function numeroDoLid(string $grupoJid, string $lid): ?string
+    {
+        $chave = 'whatsapp:lids:'.$grupoJid;
+        $mapa = Cache::get($chave);
+        $id = $this->numero($lid);
+        if (! is_array($mapa) || (! isset($mapa[$id]) && Cache::add($chave.':renovar', true, 300))) {
+            try {
+                $mapa = app(EvolutionClient::class)->numerosDoGrupo($grupoJid);
+                Cache::put($chave, $mapa, now()->addHours(6));
+            } catch (\Throwable) {
+                $mapa = is_array($mapa) ? $mapa : [];
+            }
+        }
+
+        return $mapa[$id] ?? null;
+    }
+
+    /** Guarda quem foi ignorado no grupo interno (sem o texto), para o gestor conferir na tela. */
+    private function anotarIgnorada(array $grupo, string $fone, string $nome): void
+    {
+        $lista = (array) Cache::get(self::CACHE_IGNORADAS, []);
+        array_unshift($lista, ['quando' => now()->format('d/m H:i'), 'grupo' => $grupo['nome'], 'fone' => $fone, 'nome' => $nome]);
+        Cache::put(self::CACHE_IGNORADAS, array_slice($lista, 0, 10), now()->addDays(2));
     }
 
     /** Status de entrega/leitura das mensagens enviadas. @param array<string, mixed> $data */

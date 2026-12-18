@@ -51,6 +51,18 @@
                     @unless (count($disponiveis))<span class="small text-secondary ms-2">Conecte o WhatsApp para escolher os grupos.</span>@endunless
                 </div>
             </div>
+            @php $ignoradas = (array) cache(\App\Services\Whatsapp\Recebimento::CACHE_IGNORADAS, []); @endphp
+            @if ($ignoradas)
+                <details class="small text-secondary mt-3">
+                    <summary>Últimas falas ignoradas no grupo interno ({{ count($ignoradas) }})</summary>
+                    <ul class="mb-0 mt-2">
+                        @foreach ($ignoradas as $ig)
+                            <li>{{ $ig['quando'] }} · {{ $ig['nome'] ?: 'sem nome' }} · {{ $ig['fone'] ? '+'.$ig['fone'] : 'número oculto' }}</li>
+                        @endforeach
+                    </ul>
+                    <div class="mt-1">Se alguém aqui deveria ser captado, inclua o número em "Números autorizados".</div>
+                </details>
+            @endif
             <div class="text-end mt-3"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Salvar</button></div>
         </div>
     </div>
