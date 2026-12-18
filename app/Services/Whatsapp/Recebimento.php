@@ -89,6 +89,9 @@ class Recebimento
         }
 
         [$texto, $midia] = $this->conteudo((array) ($data['message'] ?? []), (string) ($data['messageType'] ?? ''));
+        if ($grupo && $deMim && Lembrete::ehEco($phone, $texto)) {
+            return; // o próprio lembrete voltando pelo webhook: não é resposta da equipe
+        }
         if ($texto === null && $midia === null) {
             return; // reações, mensagens apagadas, protocolo…
         }

@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\AuditLog;
 use App\Services\Whatsapp\EvolutionClient;
 use App\Services\Whatsapp\GruposConfig;
+use App\Services\Whatsapp\Lembrete;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -23,7 +24,10 @@ class WhatsappGruposController extends Controller
             $erro = 'Não foi possível listar os grupos agora (WhatsApp desconectado?). Os já cadastrados continuam valendo.';
         }
 
-        return view('settings.whatsapp-grupos', ['cfg' => GruposConfig::atual(), 'disponiveis' => $disponiveis, 'erro' => $erro]);
+        return view('settings.whatsapp-grupos', [
+            'cfg' => GruposConfig::atual(), 'disponiveis' => $disponiveis, 'erro' => $erro,
+            'lembrete' => Lembrete::config(), 'lembreteGrupo' => Lembrete::grupo(),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -56,5 +60,59 @@ class WhatsappGruposController extends Controller
         AuditLog::record('whatsapp.grupos', 'Alterou equipe e grupos do WhatsApp ('.count($cfg['equipe']).' número(s) da equipe, '.count($cfg['grupos']).' grupo(s))');
 
         return redirect()->route('settings.whatsapp-grupos')->with('status', 'Equipe e grupos salvos.');
+    }
+
+    /** Salva horários, dias, grupo e texto do lembrete automático. */
+    public function lembrete(Request $request): RedirectResponse
+    {
+        $request->merge(['horarios' => array_values(array_filter((array) $request->input('horarios', [])))]);
+        $d = $request->validate([
+            'ligado' => ['nullable', 'boolean'],
+            'jid' => ['nullable', 'string', 'max:32'],
+            'horarios' => ['required', 'array', 'max:3'],
+            'horarios.*' => ['date_format:H:i'],
+            'dias' => ['required', 'array'],
+            'dias.*' => ['integer', 'between:1,7'],
+            'texto' => ['required', 'string', 'max:1000'],
+            'resumo' => ['nullable', 'boolean'],
+        ], [
+            'horarios.required' => 'Informe pelo menos um horário.',
+            'dias.required' => 'Marque pelo menos um dia.',
+            'texto.required' => 'Escreva a mensagem do lembrete.',
+        ]);
+        $jid = (string) ($d['jid'] ?? '');
+        if ($jid !== '' && (GruposConfig::grupo($jid)['tipo'] ?? '') !== 'interno') {
+            return back()->withInput()->withErrors(['jid' => 'O lembrete só pode ir para um grupo interno já salvo.']);
+        }
+
+        $cfg = [
+            'ligado' => $request->boolean('ligado'),
+            'jid' => $jid,
+            'horarios' => collect($d['horarios'])->unique()->sort()->values()->all(),
+            'dias' => array_values(array_unique(array_map('intval', $d['dias']))),
+            'texto' => trim(str_replace("\r\n", "\n", $d['texto'])),
+            'resumo' => $request->boolean('resumo'),
+        ];
+        AppSetting::put(Lembrete::CHAVE, $cfg, $request->user()->id);
+        AuditLog::record('whatsapp.lembrete', 'Alterou o lembrete do WhatsApp ('.($cfg['ligado'] ? 'ligado' : 'desligado').', '.implode(' e ', $cfg['horarios']).')');
+
+        return redirect()->route('settings.whatsapp-grupos')->with('status', 'Lembrete salvo.');
+    }
+
+    public function enviarLembrete(Lembrete $lembrete): RedirectResponse
+    {
+        $grupo = Lembrete::grupo();
+        if ($grupo === null || ! config('whatsapp.connected')) {
+            return back()->withErrors(['lembrete' => $grupo ? 'O WhatsApp não está conectado.' : 'Cadastre um grupo interno primeiro.']);
+        }
+        try {
+            $lembrete->enviar($grupo, $lembrete->mensagem(), 'manual');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['lembrete' => 'O WhatsApp não aceitou o envio. Confira a conexão em WhatsApp > Conexão.']);
+        }
+
+        return redirect()->route('settings.whatsapp-grupos')->with('status', "Lembrete enviado ao grupo {$grupo['nome']}.");
     }
 }

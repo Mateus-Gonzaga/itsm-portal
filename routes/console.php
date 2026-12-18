@@ -32,3 +32,6 @@ Schedule::command('whatsapp:fotos')->dailyAt('03:30')->withoutOverlapping();
 
 // Assistente de triagem do WhatsApp: analisa conversas com fala nova (após 40 s de silêncio).
 Schedule::command('whatsapp:triagem')->everyMinute()->withoutOverlapping();
+
+// Lembrete no grupo interno (12h e 18h por padrão; horários em Configurações > WhatsApp: equipe e grupos).
+Schedule::command('whatsapp:lembrete')->everyMinute()->withoutOverlapping(10);

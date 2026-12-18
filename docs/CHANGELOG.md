@@ -2,6 +2,12 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-18 — Lembrete automático no grupo interno
+- **Configurações → WhatsApp: equipe e grupos → Lembrete para atualizar os chamados:** o portal pede no grupo interno ("Demandas") a atualização dos chamados, às **12:00 e 18:00** todos os dias (padrão; horários, dias, texto e grupo editáveis), com a contagem de chamados em aberto, atrasados e sem técnico. Botão **Enviar agora**.
+- `App\Services\Whatsapp\Lembrete` + comando `whatsapp:lembrete` (a cada minuto no agendador; `--simular` só mostra). Uma vez por horário, mesmo com deploy no meio; com o WhatsApp fora do ar tenta por 30 min. Só vai para grupo do tipo interno. Texto fixo, não usa a IA.
+- O lembrete que volta pelo webhook é ignorado (não conta como resposta da equipe nem bloqueia a abertura automática).
+- Testes: `tests/Feature/LembreteTest.php`.
+
 ## 2026-12-03 (4) — Abertura automática de chamado pelo assistente
 - **Configurações → Assistente do WhatsApp → Abertura automática:** *Nunca* (só sugere), *Fora do expediente* (noites, fins de semana e dias não marcados) ou *Sempre*. Abre no GLPI com título, descrição, tipo, prioridade, categoria, solicitante e entidade do cliente vinculado (`App\Services\Whatsapp\AutoChamado`); registra mensagem de sistema na conversa ("Assistente abriu o chamado #N") e Auditoria (`whatsapp.auto_chamado`). Nunca escreve ao cliente.
 - Só abre quando: a sugestão passa da certeza mínima; ninguém da equipe respondeu depois da última mensagem do cliente; ainda não abriu neste atendimento (coluna `auto_ticket_at`, zerada ao encerrar); e, se marcado (padrão), o contato está vinculado a um cliente do GLPI.

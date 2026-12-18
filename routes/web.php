@@ -106,6 +106,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:gestor')->prefix('configuracoes/whatsapp-grupos')->name('settings.whatsapp-grupos')->group(function () {
         Route::get('/', [\App\Http\Controllers\WhatsappGruposController::class, 'edit']);
         Route::put('/', [\App\Http\Controllers\WhatsappGruposController::class, 'update'])->name('.update');
+        Route::put('/lembrete', [\App\Http\Controllers\WhatsappGruposController::class, 'lembrete'])->name('.lembrete');
+        Route::post('/lembrete/enviar', [\App\Http\Controllers\WhatsappGruposController::class, 'enviarLembrete'])->middleware('throttle:3,1')->name('.lembrete.enviar');
     });
     Route::middleware('role:gestor')->prefix('configuracoes/assistente')->name('settings.assistente')->group(function () {
         Route::put('/chave', [\App\Http\Controllers\AssistenteController::class, 'chave'])->name('.chave');
