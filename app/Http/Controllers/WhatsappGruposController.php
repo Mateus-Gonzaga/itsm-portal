@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\AuditLog;
 use App\Services\Whatsapp\EvolutionClient;
 use App\Services\Whatsapp\GruposConfig;
+use App\Services\Whatsapp\GruposNovos;
 use App\Services\Whatsapp\Lembrete;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,10 @@ class WhatsappGruposController extends Controller
         $disponiveis = [];
         $erro = null;
         try {
-            $disponiveis = $evolution->configured() ? $evolution->grupos() : [];
+            if ($evolution->configured()) {
+                $disponiveis = $evolution->grupos();
+                GruposNovos::atualizar($disponiveis);
+            }
         } catch (\Throwable) {
             $erro = 'Não foi possível listar os grupos agora (WhatsApp desconectado?). Os já cadastrados continuam valendo.';
         }
@@ -56,10 +60,33 @@ class WhatsappGruposController extends Controller
             $nomes += GruposConfig::nomesDe($g['remetentes'] ?? '');
         }
         $cfg = ['equipe' => GruposConfig::lista($d['equipe'] ?? ''), 'grupos' => $grupos->all(), 'nomes' => $nomes];
+        // Grupo retirado de propósito não volta como "novo".
+        GruposNovos::ignorar(array_values(array_diff(array_column(GruposConfig::atual()['grupos'], 'jid'), array_column($cfg['grupos'], 'jid'))));
         AppSetting::put(GruposConfig::CHAVE, $cfg, $request->user()->id);
         AuditLog::record('whatsapp.grupos', 'Alterou equipe e grupos do WhatsApp ('.count($cfg['equipe']).' número(s) da equipe, '.count($cfg['grupos']).' grupo(s))');
 
         return redirect()->route('settings.whatsapp-grupos')->with('status', 'Equipe e grupos salvos.');
+    }
+
+    /** Aviso de grupo novo: ativar como grupo de cliente ou ignorar. */
+    public function novo(Request $request): RedirectResponse
+    {
+        $d = $request->validate(['jid' => ['required', 'string', 'max:40'], 'acao' => ['required', 'in:ativar,ignorar']]);
+        $grupo = GruposNovos::pendente($d['jid']);
+        if ($grupo === null) {
+            return back()->withErrors(['grupos' => 'Esse grupo já foi tratado ou não está mais na lista.']);
+        }
+        $nome = $grupo['nome'] ?: $grupo['jid'];
+        if ($d['acao'] === 'ativar') {
+            GruposNovos::ativar($grupo, $request->user()->id);
+            AuditLog::record('whatsapp.grupos', "Ativou o grupo de cliente \"{$nome}\"");
+
+            return back()->with('status', "Grupo {$nome} ativado. As próximas mensagens já entram no portal.");
+        }
+        GruposNovos::ignorar([$grupo['jid']]);
+        AuditLog::record('whatsapp.grupos', "Ignorou o grupo \"{$nome}\"");
+
+        return back()->with('status', "Grupo {$nome} ignorado.");
     }
 
     /** Salva horários, dias, grupo e texto do lembrete automático. */

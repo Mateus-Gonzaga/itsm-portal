@@ -35,3 +35,6 @@ Schedule::command('whatsapp:triagem')->everyMinute()->withoutOverlapping();
 
 // Lembrete no grupo interno (12h e 18h por padrão; horários em Configurações > WhatsApp: equipe e grupos).
 Schedule::command('whatsapp:lembrete')->everyMinute()->withoutOverlapping(10);
+
+// Grupos novos em que o número da FL entrou (aviso nas telas do WhatsApp).
+Schedule::command('whatsapp:grupos')->everyFifteenMinutes()->withoutOverlapping(10);

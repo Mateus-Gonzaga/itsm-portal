@@ -14,6 +14,8 @@
 @if ($erro)<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle me-1"></i>{{ $erro }}</div>@endif
 @error('grupos')<div class="alert alert-danger small">{{ $message }}</div>@enderror
 
+@include('settings.partials.grupos-novos')
+
 <form method="POST" action="{{ route('settings.whatsapp-grupos.update') }}">
     @csrf @method('PUT')
     <div class="row g-4">

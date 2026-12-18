@@ -13,6 +13,7 @@
 @endphp
 
 @include('whatsapp.partials.topo', ['aba' => 'conversas'])
+@include('settings.partials.grupos-novos')
 
 <div class="wa {{ $atual ? 'wa-has-chat' : '' }}">
     {{-- ===================== Lista de conversas ===================== --}}

@@ -2,6 +2,11 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-18 (3) — Aviso de grupo novo no WhatsApp
+- Quando o número da FL entra em um grupo ainda não cadastrado, o gestor vê **"Grupo novo encontrado"** em WhatsApp → Conversas e em Configurações → WhatsApp: equipe e grupos, com **Ativar como grupo de cliente** ou **Ignorar**. Nada é ativado sozinho. Verificação a cada 15 min (`whatsapp:grupos`) e ao abrir a tela de configuração. Grupo removido da lista não volta como novo.
+- `whatsapp:equipe` (`bash scripts/equipe.sh <número> <nome>`): inclui número da equipe pelo terminal.
+- Testes: `tests/Feature/GruposNovosTest.php`.
+
 ## 2026-12-18 (2) — Grupo interno ignorava o chefe no WhatsApp Web
 - **Corrigido:** o número vinha com o código do aparelho (`5561…:5@…`) e não batia com o autorizado; agora é removido (grupos e privado). Quem chega só como `@lid` é resolvido pela lista de participantes do grupo.
 - **Configurações → WhatsApp: equipe e grupos:** lista das últimas falas ignoradas no grupo interno (nome e número, sem o texto).
