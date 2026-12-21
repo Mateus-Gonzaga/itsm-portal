@@ -255,6 +255,20 @@
                         </div>
                     @endif
 
+                    {{-- Data de abertura --}}
+                    <div class="ticket-sec">
+                        <div class="ticket-sec-t">Data de abertura</div>
+                        <form method="POST" action="{{ route('tickets.opened', $ticket->id) }}">
+                            @csrf
+                            <div class="input-group input-group-sm">
+                                <input type="datetime-local" name="opened_at" class="form-control @error('opened_at') is-invalid @enderror" aria-label="Data de abertura"
+                                       value="{{ old('opened_at', $ticket->createdAt->format('Y-m-d\TH:i')) }}" max="{{ now()->format('Y-m-d\TH:i') }}" required>
+                                <button class="btn btn-outline-secondary">Salvar</button>
+                            </div>
+                            @error('opened_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                        </form>
+                    </div>
+
                     {{-- 4. Prazo --}}
                     <div class="ticket-sec">
                         <div class="ticket-sec-t">Prazo (SLA)</div>

@@ -115,7 +115,7 @@ class FakeGlpiTicketRepository implements GlpiTicketRepositoryInterface
             type: TicketType::tryFrom($attributes['type'] ?? '') ?? $t->type,
             requesterName: $t->requesterName,
             entity: $t->entity,
-            createdAt: $t->createdAt,
+            createdAt: ! empty($attributes['opened_at']) ? CarbonImmutable::parse($attributes['opened_at']) : $t->createdAt,
             technicianName: $attributes['technician'] ?? $t->technicianName,
             category: $categoryName,
             dueDate: ! empty($attributes['due_date'])

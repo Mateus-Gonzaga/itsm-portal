@@ -429,6 +429,41 @@ class TicketController extends Controller
         return back()->with('status', 'Prazo atualizado para '.$prazo.'.');
     }
 
+    /** Corrige a data de abertura (ex.: chamado registrado depois do atendimento) — staff. */
+    public function updateOpenedAt(Request $request, int|string $id): RedirectResponse
+    {
+        $ticket = $this->tickets->find($id);
+        abort_if($ticket === null, 404);
+        $data = $request->validate(
+            ['opened_at' => ['required', 'date', 'before_or_equal:now']],
+            ['opened_at.before_or_equal' => 'A data de abertura não pode ser no futuro.'],
+        );
+
+        $nova = \Carbon\CarbonImmutable::parse($data['opened_at']);
+        $limites = ['a data de solução' => $ticket->solvedAt, 'o prazo (SLA)' => $ticket->dueDate];
+        foreach ($limites as $nome => $limite) {
+            if ($limite !== null && $nova->gt($limite)) {
+                return back()->withInput()->withErrors(['opened_at' => "A abertura não pode ser depois d{$nome} ({$limite->format('d/m/Y H:i')})."]);
+            }
+        }
+
+        $de = $ticket->createdAt->format('d/m/Y H:i');
+        $para = $nova->format('d/m/Y H:i');
+        if ($de === $para) {
+            return back()->with('status', 'A data de abertura já era '.$para.'.');
+        }
+
+        $atualizado = $this->tickets->update($id, ['opened_at' => $data['opened_at']]);
+        // O GLPI pode recusar a data sem devolver erro: confere antes de dizer que salvou.
+        if ($atualizado->createdAt->format('d/m/Y H:i') !== $para) {
+            return back()->withInput()->withErrors(['opened_at' => 'O GLPI não aceitou essa data. Nada foi alterado.']);
+        }
+        $this->tickets->addFollowup($id, "Data de abertura alterada de {$de} para {$para} por {$request->user()->name}.");
+        AuditLog::record('ticket.opened_at', "Alterou a abertura do chamado #{$id} de {$de} para {$para}");
+
+        return back()->with('status', 'Data de abertura alterada para '.$para.'.');
+    }
+
     /** Troca a categoria do chamado (ITILCategory do GLPI) — staff. */
     public function updateCategory(Request $request, int|string $id): RedirectResponse
     {

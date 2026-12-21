@@ -2,6 +2,10 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-21 — Editar a data de abertura do chamado
+- Tela do chamado → Atendimento → **Data de abertura** (só equipe): grava no GLPI (`date`), registra no histórico do chamado e na Auditoria (`ticket.opened_at`). Recusa data futura, depois da solução ou depois do prazo (SLA). Relatórios e tempos de atendimento passam a usar a nova data.
+- Testes: `tests/Feature/DataAberturaTest.php`.
+
 ## 2026-12-18 (3) — Aviso de grupo novo no WhatsApp
 - Quando o número da FL entra em um grupo ainda não cadastrado, o gestor vê **"Grupo novo encontrado"** em WhatsApp → Conversas e em Configurações → WhatsApp: equipe e grupos, com **Ativar como grupo de cliente** ou **Ignorar**. Nada é ativado sozinho. Verificação a cada 15 min (`whatsapp:grupos`) e ao abrir a tela de configuração. Grupo removido da lista não volta como novo.
 - `whatsapp:equipe` (`bash scripts/equipe.sh <número> <nome>`): inclui número da equipe pelo terminal.
