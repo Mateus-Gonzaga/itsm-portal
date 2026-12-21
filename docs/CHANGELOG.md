@@ -6,6 +6,7 @@ Histórico cronológico (nunca apagar).
 - Tela do chamado → Atendimento → **Data de abertura** (só equipe): grava no GLPI (`date`), registra no histórico do chamado e na Auditoria (`ticket.opened_at`). Recusa data futura ou depois do fechamento. Relatórios e tempos de atendimento passam a usar a nova data.
 - **Fechado em** no lugar do Prazo (SLA), nos Detalhes e no Atendimento: corrige `solvedate`. Chamado **Fechado** fica com as datas travadas (o GLPI recusa qualquer edição): voltar para Resolvido, corrigir e fechar de novo. Em chamado aberto, salvar a data também o marca como Resolvido. Recusa data futura ou antes da abertura. O prazo continua na abertura do chamado e na Agenda, e só aparece nos Detalhes quando preenchido. Auditoria: `ticket.closed_at`.
 - Testes: `tests/Feature/DataAberturaTest.php`.
+- **Pop-up de novidades** atualizado (`config/novidades.php`, id `2026-12-21`). Teste: `tests/Feature/NovidadesTest.php`.
 - `scripts/desligar-debug.sh`: `APP_DEBUG=false` em produção (aplicado em 21/12).
 - **Corrigido no `deploy.sh`:** o contêiner `app` agora reinicia depois dos caches. Um acesso no meio do deploy deixava as rotas antigas no OPcache (erro "Route [...] not defined").
 

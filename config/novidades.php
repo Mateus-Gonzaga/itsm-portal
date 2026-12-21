@@ -14,8 +14,32 @@
 */
 
 $equipe = ['tecnico', 'gestor'];
+$gestor = ['gestor'];
 
 return [
+    [
+        'id' => '2026-12-21',
+        'titulo' => 'Novidades de dezembro',
+        'data' => '21/12/2026',
+        'itens' => [
+            ['icone' => 'bi-calendar-check',
+                'texto' => 'Os detalhes do chamado agora mostram a data em que ele foi fechado.'],
+            ['icone' => 'bi-calendar-event', 'perfis' => $equipe,
+                'texto' => 'Chamados: dá para corrigir a data de abertura e a de fechamento, no quadro Atendimento. Em chamado aberto, informar o fechamento já marca como Resolvido.'],
+            ['icone' => 'bi-whatsapp', 'perfis' => $equipe,
+                'texto' => 'WhatsApp dentro do portal: leia e responda as conversas, use respostas rápidas, deixe notas internas e abra o chamado direto da conversa.'],
+            ['icone' => 'bi-robot', 'perfis' => $equipe,
+                'texto' => 'O assistente lê as conversas do WhatsApp e sugere o chamado já preenchido, para você revisar. Ele nunca responde ao cliente.'],
+            ['icone' => 'bi-bell', 'perfis' => $equipe,
+                'texto' => 'Lembrete no grupo Demandas, às 12h e às 18h, para atualizar os chamados no portal.'],
+            ['icone' => 'bi-people', 'perfis' => $gestor,
+                'texto' => 'Grupos do WhatsApp: escolha quais viram demanda. Quando o número da FOURLINE entra em um grupo novo, o portal avisa.'],
+            ['icone' => 'bi-sliders', 'perfis' => $gestor,
+                'texto' => 'Assistente do WhatsApp em Configurações: regras, abertura automática de chamados e consumo da IA.'],
+            ['icone' => 'bi-file-earmark-pdf', 'perfis' => $gestor,
+                'texto' => 'O PDF dos relatórios de cada cliente já sai com o nome da empresa.'],
+        ],
+    ],
     [
         'id' => '2026-10-20',
         'titulo' => 'Novidades de outubro',
