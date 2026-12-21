@@ -67,8 +67,11 @@ $COMPOSE exec -T app php artisan config:cache
 $COMPOSE exec -T app php artisan route:cache
 $COMPOSE exec -T app php artisan view:cache
 
+# O PHP não relê arquivos já carregados (opcache.validate_timestamps=0): um acesso durante o
+# deploy deixaria rotas/código antigos na memória. Reinicia DEPOIS dos caches prontos.
+echo ">> Reiniciando o portal..."
+$COMPOSE restart app
 # nginx relê a configuração e reencontra o app (evita 502 após recriar contêineres).
-echo ">> Reiniciando web e agendador..."
 $COMPOSE restart web scheduler
 
 echo ">> Testando sincronização da Google Agenda..."
