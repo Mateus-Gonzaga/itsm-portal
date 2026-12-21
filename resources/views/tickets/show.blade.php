@@ -146,11 +146,14 @@
                     <dt>Categoria</dt><dd>{{ $ticket->category ?? '—' }}</dd>
                     <dt>Prioridade</dt><dd><span class="badge bg-{{ $ticket->priority->color() }}-subtle text-{{ $ticket->priority->color() }}-emphasis">{{ $ticket->priority->label() }}</span></dd>
                     <dt>Aberto em</dt><dd>{{ $ticket->createdAt->format('d/m/Y H:i') }}</dd>
-                    <dt>Prazo (SLA)</dt>
-                    <dd>
-                        {{ $ticket->dueDate?->format('d/m/Y H:i') ?? '—' }}
-                        @if ($ticket->isOverdue())<span class="badge bg-danger ms-1">atrasado</span>@endif
-                    </dd>
+                    <dt>Fechado em</dt><dd>{{ $ticket->solvedAt?->format('d/m/Y H:i') ?? '—' }}</dd>
+                    @if ($ticket->dueDate)
+                        <dt>Prazo (SLA)</dt>
+                        <dd>
+                            {{ $ticket->dueDate->format('d/m/Y H:i') }}
+                            @if ($ticket->isOverdue())<span class="badge bg-danger ms-1">atrasado</span>@endif
+                        </dd>
+                    @endif
                     @if (! empty($linkedAssets))
                         <dt>Equipamento</dt>
                         <dd>
@@ -170,6 +173,7 @@
             @php
                 $souResponsavel = $ticket->technicianName === $u->name;
                 $aberto = ! in_array($ticket->status, [TicketStatus::Solved, TicketStatus::Closed], true);
+                $fechado = $ticket->status === TicketStatus::Closed; // o GLPI recusa qualquer edição
             @endphp
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-tools me-1 text-success"></i> Atendimento</div>
@@ -262,23 +266,26 @@
                             @csrf
                             <div class="input-group input-group-sm">
                                 <input type="datetime-local" name="opened_at" class="form-control @error('opened_at') is-invalid @enderror" aria-label="Data de abertura"
-                                       value="{{ old('opened_at', $ticket->createdAt->format('Y-m-d\TH:i')) }}" max="{{ now()->format('Y-m-d\TH:i') }}" required>
-                                <button class="btn btn-outline-secondary">Salvar</button>
+                                       value="{{ old('opened_at', $ticket->createdAt->format('Y-m-d\TH:i')) }}" max="{{ now()->format('Y-m-d\TH:i') }}" required @disabled($fechado)>
+                                <button class="btn btn-outline-secondary" @disabled($fechado)>Salvar</button>
                             </div>
                             @error('opened_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </form>
                     </div>
 
-                    {{-- 4. Prazo --}}
+                    {{-- 4. Fechado em (chamado aberto: salvar a data também resolve) --}}
                     <div class="ticket-sec">
-                        <div class="ticket-sec-t">Prazo (SLA)</div>
-                        <form method="POST" action="{{ route('tickets.sla', $ticket->id) }}">
+                        <div class="ticket-sec-t">Fechado em</div>
+                        <form method="POST" action="{{ route('tickets.closed', $ticket->id) }}">
                             @csrf
                             <div class="input-group input-group-sm">
-                                <input type="datetime-local" name="due_date" class="form-control" aria-label="Prazo (SLA)"
-                                       value="{{ $ticket->dueDate?->format('Y-m-d\TH:i') }}" required>
-                                <button class="btn btn-outline-secondary"><i class="bi bi-clock me-1"></i>Salvar</button>
+                                <input type="datetime-local" name="closed_at" class="form-control @error('closed_at') is-invalid @enderror" aria-label="Fechado em"
+                                       value="{{ old('closed_at', $ticket->solvedAt?->format('Y-m-d\TH:i')) }}" max="{{ now()->format('Y-m-d\TH:i') }}" required @disabled($fechado)>
+                                <button class="btn btn-outline-secondary" @disabled($fechado)>{{ $aberto ? 'Resolver' : 'Salvar' }}</button>
                             </div>
+                            @error('closed_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            @if ($aberto)<div class="form-text">Marca o chamado como Resolvido nessa data.</div>@endif
+                            @if ($fechado)<div class="form-text">Chamado Fechado não aceita mudança de data. Mude a situação para Resolvido, corrija e feche de novo.</div>@endif
                         </form>
                     </div>
 

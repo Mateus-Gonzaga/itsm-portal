@@ -429,6 +429,8 @@ class TicketController extends Controller
         return back()->with('status', 'Prazo atualizado para '.$prazo.'.');
     }
 
+    private const FECHADO_TRAVADO = 'O GLPI não altera chamado Fechado. Mude a situação para Resolvido, corrija a data e feche de novo.';
+
     /** Corrige a data de abertura (ex.: chamado registrado depois do atendimento) — staff. */
     public function updateOpenedAt(Request $request, int|string $id): RedirectResponse
     {
@@ -439,12 +441,12 @@ class TicketController extends Controller
             ['opened_at.before_or_equal' => 'A data de abertura não pode ser no futuro.'],
         );
 
+        if ($ticket->status === TicketStatus::Closed) {
+            return back()->withErrors(['opened_at' => self::FECHADO_TRAVADO]);
+        }
         $nova = \Carbon\CarbonImmutable::parse($data['opened_at']);
-        $limites = ['a data de solução' => $ticket->solvedAt, 'o prazo (SLA)' => $ticket->dueDate];
-        foreach ($limites as $nome => $limite) {
-            if ($limite !== null && $nova->gt($limite)) {
-                return back()->withInput()->withErrors(['opened_at' => "A abertura não pode ser depois d{$nome} ({$limite->format('d/m/Y H:i')})."]);
-            }
+        if ($ticket->solvedAt !== null && $nova->gt($ticket->solvedAt)) {
+            return back()->withInput()->withErrors(['opened_at' => "A abertura não pode ser depois do fechamento ({$ticket->solvedAt->format('d/m/Y H:i')})."]);
         }
 
         $de = $ticket->createdAt->format('d/m/Y H:i');
@@ -462,6 +464,49 @@ class TicketController extends Controller
         AuditLog::record('ticket.opened_at', "Alterou a abertura do chamado #{$id} de {$de} para {$para}");
 
         return back()->with('status', 'Data de abertura alterada para '.$para.'.');
+    }
+
+    /** Corrige a data de fechamento; se o chamado ainda está aberto, também o resolve — staff. */
+    public function updateClosedAt(Request $request, int|string $id): RedirectResponse
+    {
+        $ticket = $this->tickets->find($id);
+        abort_if($ticket === null, 404);
+        $data = $request->validate(
+            ['closed_at' => ['required', 'date', 'before_or_equal:now']],
+            ['closed_at.before_or_equal' => 'A data de fechamento não pode ser no futuro.'],
+        );
+
+        if ($ticket->status === TicketStatus::Closed) {
+            return back()->withErrors(['closed_at' => self::FECHADO_TRAVADO]);
+        }
+        $nova = \Carbon\CarbonImmutable::parse($data['closed_at']);
+        if ($nova->lt($ticket->createdAt->startOfMinute())) {
+            return back()->withInput()->withErrors(['closed_at' => "O fechamento não pode ser antes da abertura ({$ticket->createdAt->format('d/m/Y H:i')})."]);
+        }
+
+        $para = $nova->format('d/m/Y H:i');
+        $de = $ticket->solvedAt?->format('d/m/Y H:i');
+        $aberto = $ticket->status !== TicketStatus::Solved;
+        if (! $aberto && $de === $para) {
+            return back()->with('status', 'A data de fechamento já era '.$para.'.');
+        }
+
+        // O GLPI grava a hora atual ao mudar a situação: primeiro resolve, depois corrige a data.
+        if ($aberto) {
+            $this->tickets->update($id, ['status' => TicketStatus::Solved->value]);
+        }
+        // Mesmo minuto da abertura: usa a hora cheia dela, para o GLPI não ver fechamento antes da abertura.
+        $gravar = $nova->lt($ticket->createdAt) ? $ticket->createdAt : $nova;
+        $atualizado = $this->tickets->update($id, ['closed_at' => $gravar->format('Y-m-d H:i:s')]);
+        if ($atualizado->solvedAt?->format('d/m/Y H:i') !== $para) {
+            return back()->withInput()->withErrors(['closed_at' => 'O GLPI não aceitou essa data.'.($aberto ? ' O chamado ficou Resolvido com a data de agora.' : ' Nada foi alterado.')]);
+        }
+
+        $texto = $aberto ? "Chamado resolvido em {$para}" : "Data de fechamento alterada de {$de} para {$para}";
+        $this->tickets->addFollowup($id, "{$texto} por {$request->user()->name}.");
+        AuditLog::record('ticket.closed_at', "Chamado #{$id}: {$texto}");
+
+        return back()->with('status', $texto.'.');
     }
 
     /** Troca a categoria do chamado (ITILCategory do GLPI) — staff. */

@@ -166,6 +166,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/tickets/{id}/status', [TicketController::class, 'updateStatus'])->name('tickets.status');
         Route::post('/tickets/{id}/sla', [TicketController::class, 'updateSla'])->name('tickets.sla');
         Route::post('/tickets/{id}/abertura', [TicketController::class, 'updateOpenedAt'])->name('tickets.opened');
+        Route::post('/tickets/{id}/fechamento', [TicketController::class, 'updateClosedAt'])->name('tickets.closed');
         Route::post('/tickets/{id}/categoria', [TicketController::class, 'updateCategory'])->name('tickets.category');
 
         // Agenda interna (calendário de tarefas + prazos)

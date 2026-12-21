@@ -122,6 +122,12 @@ class FakeGlpiTicketRepository implements GlpiTicketRepositoryInterface
                 ? CarbonImmutable::parse($attributes['due_date'])
                 : $t->dueDate,
             updatedAt: CarbonImmutable::now(),
+            solvedAt: match (true) {
+                ! empty($attributes['closed_at']) => CarbonImmutable::parse($attributes['closed_at']),
+                in_array($attributes['status'] ?? null, ['solved', 'closed'], true) => $t->solvedAt ?? CarbonImmutable::now(),
+                isset($attributes['status']) => null,
+                default => $t->solvedAt,
+            },
         );
 
         $overrides = cache()->get(self::OVERRIDES_KEY, []);

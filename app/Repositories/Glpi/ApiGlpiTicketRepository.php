@@ -219,6 +219,11 @@ class ApiGlpiTicketRepository implements GlpiTicketRepositoryInterface
                 ->setTimezone(config('glpi.timezone', 'UTC'))
                 ->format('Y-m-d H:i:s');
         }
+        if (! empty($attributes['closed_at'])) {
+            $input['solvedate'] = CarbonImmutable::parse($attributes['closed_at'], config('app.timezone', 'America/Sao_Paulo'))
+                ->setTimezone(config('glpi.timezone', 'UTC'))
+                ->format('Y-m-d H:i:s');
+        }
         if (! empty($attributes['opened_at'])) {
             $input['date'] = CarbonImmutable::parse($attributes['opened_at'], config('app.timezone', 'America/Sao_Paulo'))
                 ->setTimezone(config('glpi.timezone', 'UTC'))
