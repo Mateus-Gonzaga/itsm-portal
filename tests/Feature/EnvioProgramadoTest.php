@@ -119,4 +119,13 @@ class EnvioProgramadoTest extends TestCase
         $para = Http::recorded(fn ($r) => str_contains($r->url(), '/sendMedia/'))->map(fn ($p) => $p[0]['number'])->all();
         $this->assertSame(['9@g.us'], array_values($para));
     }
+
+    public function test_troca_so_a_mensagem_pelo_terminal(): void
+    {
+        $antes = EnvioProgramado::config();
+        $this->travelTo('2027-01-01 00:09:00');
+        $this->artisan('whatsapp:envio', ['--simular' => true, '--texto-padrao' => true])->assertSuccessful();
+        $this->assertEquals(['texto' => EnvioProgramado::TEXTO] + $antes, EnvioProgramado::config());
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/sendMedia/'));
+    }
 }

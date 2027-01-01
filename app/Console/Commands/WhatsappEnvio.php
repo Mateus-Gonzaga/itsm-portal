@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AppSetting;
+use App\Models\AuditLog;
 use App\Services\Whatsapp\EnvioProgramado;
 use App\Services\Whatsapp\EvolutionClient;
 use App\Services\Whatsapp\GruposConfig;
@@ -12,13 +14,18 @@ use Illuminate\Support\Sleep;
 /** Roda a cada minuto; na hora marcada envia a arte uma única vez a cada grupo cadastrado. */
 class WhatsappEnvio extends Command
 {
-    protected $signature = 'whatsapp:envio {--simular : Só mostra o que será enviado}';
+    protected $signature = 'whatsapp:envio {--simular : Só mostra o que será enviado} {--texto-padrao : Troca a mensagem salva pela padrão, sem mexer na arte e na data}';
 
     protected $description = 'Envio programado de arte aos grupos do WhatsApp (data e mensagem em Configurações)';
 
     public function handle(EvolutionClient $evolution, EnvioProgramado $envio): int
     {
         $cfg = EnvioProgramado::config();
+        if ($this->option('texto-padrao')) {
+            $cfg['texto'] = EnvioProgramado::TEXTO;
+            AppSetting::put(EnvioProgramado::CHAVE, $cfg);
+            AuditLog::record('whatsapp.envio', 'Trocou a mensagem da arte programada pelo terminal');
+        }
         $arte = EnvioProgramado::arquivo($cfg);
         $grupos = GruposConfig::atual()['grupos'];
         $feitos = EnvioProgramado::enviados($cfg);

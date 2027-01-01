@@ -24,6 +24,8 @@ class EnvioProgramado
 
     public const INTERVALO_S = 4;
 
+    public const TEXTO = 'Obrigado pela parceria! Que venha 2027. 🎉 Equipe FOURLINE';
+
     public function __construct(private EvolutionClient $evolution) {}
 
     /** @return array{ligado: bool, quando: string, texto: string, arte: string} */
@@ -32,7 +34,7 @@ class EnvioProgramado
         return array_merge([
             'ligado' => true,
             'quando' => '2027-01-01 00:09',
-            'texto' => 'Feliz 2027! 🎉 Saúde, paz e sucesso a todos. Equipe FOURLINE',
+            'texto' => self::TEXTO,
             'arte' => '',
         ], (array) AppSetting::get(self::CHAVE, []));
     }
