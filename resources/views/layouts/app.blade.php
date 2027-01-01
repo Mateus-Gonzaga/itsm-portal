@@ -139,6 +139,7 @@
             </header>
 
             <main class="page">
+                @include('partials.saudacao')
                 @yield('content')
             </main>
 

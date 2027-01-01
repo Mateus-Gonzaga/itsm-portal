@@ -2,6 +2,9 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-31 — Saudação de Ano Novo
+- Aviso **"Feliz 2027!"** na tela de login e no topo do portal (pode ser fechado), de 28/12 a 10/01; some sozinho. Textos e datas em `config/saudacao.php` (`App\Support\Saudacao`, `partials/saudacao`), reaproveitável em outras datas. Teste: `tests/Feature/SaudacaoTest.php`.
+
 ## 2026-12-21 — Editar a data de abertura do chamado
 - Tela do chamado → Atendimento → **Data de abertura** (só equipe): grava no GLPI (`date`), registra no histórico do chamado e na Auditoria (`ticket.opened_at`). Recusa data futura ou depois do fechamento. Relatórios e tempos de atendimento passam a usar a nova data.
 - **Fechado em** no lugar do Prazo (SLA), nos Detalhes e no Atendimento: corrige `solvedate`. Chamado **Fechado** fica com as datas travadas (o GLPI recusa qualquer edição): voltar para Resolvido, corrigir e fechar de novo. Em chamado aberto, salvar a data também o marca como Resolvido. Recusa data futura ou antes da abertura. O prazo continua na abertura do chamado e na Agenda, e só aparece nos Detalhes quando preenchido. Auditoria: `ticket.closed_at`.

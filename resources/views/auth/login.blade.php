@@ -13,8 +13,13 @@
         <div class="login-hero-txt">
             {{-- Cópia do logo só com "FOURLINE" colorido (o "CONNECT" preto some no fundo escuro) --}}
             <img src="{{ asset('logo-fourline-cortada.png') }}" alt="FOURLINE" class="login-hero-logo">
-            <h2>Bem-vindo de volta!</h2>
-            <p>Central de chamados</p>
+            @if ($saudacao = \App\Support\Saudacao::atual())
+                <h2><i class="bi {{ $saudacao['icone'] }} me-2" style="color:#c5d92d" aria-hidden="true"></i>{{ $saudacao['titulo'] }}</h2>
+                <p>{{ $saudacao['texto'] }}</p>
+            @else
+                <h2>Bem-vindo de volta!</h2>
+                <p>Central de chamados</p>
+            @endif
         </div>
     </div>
 
