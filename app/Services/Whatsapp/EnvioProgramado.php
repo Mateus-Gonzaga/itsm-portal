@@ -32,7 +32,7 @@ class EnvioProgramado
         return array_merge([
             'ligado' => true,
             'quando' => '2027-01-01 00:09',
-            'texto' => 'Feliz 2027! 🎉 A FOURLINE agradece a confiança e a parceria. Que seja um ano de saúde, paz e muito sucesso!',
+            'texto' => 'Feliz 2027! 🎉 Saúde, paz e sucesso a todos. Equipe FOURLINE',
             'arte' => '',
         ], (array) AppSetting::get(self::CHAVE, []));
     }
