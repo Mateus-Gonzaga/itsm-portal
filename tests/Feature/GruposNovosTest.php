@@ -80,4 +80,21 @@ class GruposNovosTest extends TestCase
         $this->assertSame("6194583192 João Fourline\n6182252737 Four Line Connect", GruposConfig::texto($cfg['equipe'], $cfg));
         $this->assertCount(1, $cfg['grupos']);
     }
+
+    public function test_ativa_todos_pelo_terminal_sem_mexer_nos_ja_cadastrados(): void
+    {
+        $interno = ['jid' => '555@g.us', 'nome' => 'Demandas', 'tipo' => 'interno', 'remetentes' => ['6191006014']];
+        \App\Models\AppSetting::put(GruposConfig::CHAVE, ['equipe' => ['61991623612'], 'grupos' => [$interno], 'nomes' => []]);
+        $this->artisan('whatsapp:grupos', ['--ativar' => true])->expectsOutputToContain('Ativado: TI Drogaria X')->assertSuccessful();
+
+        $cfg = GruposConfig::atual();
+        $this->assertSame([], GruposNovos::pendentes());
+        $this->assertSame($interno, $cfg['grupos'][0]);
+        $this->assertSame(['61991623612'], $cfg['equipe']);
+        $this->assertSame('cliente', GruposConfig::grupo($this->drogaria)['tipo']);
+
+        $n = count($cfg['grupos']);
+        $this->artisan('whatsapp:grupos', ['--ativar' => true])->assertSuccessful();
+        $this->assertCount($n, GruposConfig::atual()['grupos']);
+    }
 }
