@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AppSetting;
 use App\Models\WhatsappMessage;
 use App\Services\Whatsapp\EvolutionClient;
 use App\Services\Whatsapp\GruposConfig;
+use App\Services\Whatsapp\Lembrete;
 use App\Services\Whatsapp\Recebimento;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -31,6 +33,15 @@ class WhatsappDiagnostico extends Command
         // A Evolution guarda as mensagens no banco "evolution", no mesmo servidor do portal.
         $con = config('database.default');
         config(['database.connections.evolution' => ['database' => 'evolution', 'url' => null] + config("database.connections.{$con}")]);
+        $hora = fn ($ts) => $ts ? Carbon::createFromTimestamp((int) $ts, config('app.timezone'))->format('d/m H:i') : 'nenhuma';
+        foreach (['grupo' => 'like', 'privado' => 'not like'] as $tipo => $op) {
+            foreach (['recebida' => 'false', 'enviada' => 'true'] as $sentido => $deMim) {
+                $ts = DB::connection('evolution')->table('Message')->whereRaw("key->>'remoteJid' {$op} '%@g.us'")
+                    ->whereRaw("key->>'fromMe' = '{$deMim}'")->max('messageTimestamp');
+                $this->line("Última {$sentido} ({$tipo}): ".$hora($ts));
+            }
+        }
+        $this->line('Lembretes enviados: '.(collect((array) AppSetting::get(Lembrete::ENVIADOS, []))->map(fn ($d, $h) => "{$h} em {$d}")->implode(', ') ?: 'nenhum'));
         $linhas = DB::connection('evolution')->table('Message')
             ->whereRaw("key->>'remoteJid' like '%@g.us'")
             ->where('messageTimestamp', '>=', now()->subDay()->getTimestamp())

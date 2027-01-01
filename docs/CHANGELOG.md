@@ -4,6 +4,7 @@ Histórico cronológico (nunca apagar).
 
 ## 2026-12-31 — Ativar grupos do WhatsApp em lote
 - `bash scripts/grupos.sh` lista os grupos ainda não tratados; com `--ativar`, ativa todos como grupo de cliente (`whatsapp:grupos --ativar`), sem mexer nos já cadastrados.
+- `bash scripts/whatsapp.sh` mostra também a última mensagem recebida/enviada e os últimos lembretes: acusa conexão "open" que parou de receber.
 
 ## 2026-12-31 — Saudação de Ano Novo
 - Aviso **"Feliz 2027!"** na tela de login e no topo do portal (pode ser fechado), de 28/12 a 10/01; some sozinho. Textos e datas em `config/saudacao.php` (`App\Support\Saudacao`, `partials/saudacao`), reaproveitável em outras datas. Teste: `tests/Feature/SaudacaoTest.php`.
