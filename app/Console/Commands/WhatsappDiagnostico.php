@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AppSetting;
+use App\Models\AuditLog;
 use App\Models\WhatsappMessage;
 use App\Services\Whatsapp\EvolutionClient;
 use App\Services\Whatsapp\GruposConfig;
@@ -42,6 +43,11 @@ class WhatsappDiagnostico extends Command
             }
         }
         $this->line('Lembretes enviados: '.(collect((array) AppSetting::get(Lembrete::ENVIADOS, []))->map(fn ($d, $h) => "{$h} em {$d}")->implode(', ') ?: 'nenhum'));
+        $lb = Lembrete::config();
+        $this->line('Lembrete: '.($lb['ligado'] ? 'ligado' : 'DESLIGADO').' | '.implode(', ', $lb['horarios']).' | dias (1=seg): '.implode(',', $lb['dias']).' | grupo: '.(Lembrete::grupo($lb)['nome'] ?? 'nenhum'));
+        foreach (AuditLog::where('action', 'whatsapp.lembrete')->latest('id')->limit(4)->get() as $log) {
+            $this->line('  '.$log->created_at->format('d/m H:i').' | '.($log->user_name ?: 'automático').' | '.$log->description);
+        }
         $linhas = DB::connection('evolution')->table('Message')
             ->whereRaw("key->>'remoteJid' like '%@g.us'")
             ->where('messageTimestamp', '>=', now()->subDay()->getTimestamp())
