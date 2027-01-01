@@ -2,6 +2,9 @@
 
 Histórico cronológico (nunca apagar).
 
+## 2026-12-31 — Envio programado de arte aos grupos
+- Em **Configurações > WhatsApp: equipe e grupos**, o cartão "Arte programada para os grupos" define arte, mensagem, dia e hora (com teste no grupo interno); `whatsapp:envio` (a cada minuto) envia uma única vez a cada grupo cadastrado. `bash scripts/envio.sh` confere sem enviar. Teste: `tests/Feature/EnvioProgramadoTest.php`.
+
 ## 2026-12-31 — Ativar grupos do WhatsApp em lote
 - `bash scripts/grupos.sh` lista os grupos ainda não tratados; com `--ativar`, ativa todos como grupo de cliente (`whatsapp:grupos --ativar`), sem mexer nos já cadastrados.
 - `bash scripts/whatsapp.sh` mostra também a última mensagem recebida/enviada e os últimos lembretes: acusa conexão "open" que parou de receber.

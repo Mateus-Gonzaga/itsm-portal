@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\AppSetting;
 use App\Models\AuditLog;
+use App\Services\Whatsapp\EnvioProgramado;
 use App\Services\Whatsapp\EvolutionClient;
 use App\Services\Whatsapp\GruposConfig;
 use App\Services\Whatsapp\GruposNovos;
 use App\Services\Whatsapp\Lembrete;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Configurações > WhatsApp: equipe e grupos (só gestor). */
 class WhatsappGruposController extends Controller
@@ -31,6 +34,7 @@ class WhatsappGruposController extends Controller
         return view('settings.whatsapp-grupos', [
             'cfg' => GruposConfig::atual(), 'disponiveis' => $disponiveis, 'erro' => $erro,
             'lembrete' => Lembrete::config(), 'lembreteGrupo' => Lembrete::grupo(),
+            'envio' => EnvioProgramado::config(),
         ]);
     }
 
@@ -141,5 +145,83 @@ class WhatsappGruposController extends Controller
         }
 
         return redirect()->route('settings.whatsapp-grupos')->with('status', "Lembrete enviado ao grupo {$grupo['nome']}.");
+    }
+
+    /** Salva data, mensagem e arte do envio programado a todos os grupos. */
+    public function envio(Request $request): RedirectResponse
+    {
+        $d = $request->validate([
+            'envio_ligado' => ['nullable', 'boolean'],
+            'envio_quando' => ['required', 'date_format:Y-m-d\TH:i'],
+            'envio_texto' => ['required', 'string', 'max:1000'],
+            'envio_arte' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:10240'],
+        ], [
+            'envio_quando.*' => 'Informe o dia e a hora do envio.',
+            'envio_texto.required' => 'Escreva a mensagem que vai com a arte.',
+            'envio_arte.uploaded' => 'A imagem não subiu. Use um arquivo de até 10 MB.',
+            'envio_arte.*' => 'A arte precisa ser uma imagem JPG ou PNG de até 10 MB.',
+        ]);
+        $atual = EnvioProgramado::config();
+        $cfg = [
+            'ligado' => $request->boolean('envio_ligado'),
+            'quando' => str_replace('T', ' ', $d['envio_quando']),
+            'texto' => trim(str_replace("\r\n", "\n", $d['envio_texto'])),
+            'arte' => $atual['arte'],
+        ];
+        if ($cfg['ligado'] && $cfg['quando'] !== $atual['quando'] && EnvioProgramado::quando($cfg)->isPast()) {
+            return back()->withInput()->withErrors(['envio_quando' => 'Essa data já passou. Escolha um horário futuro.']);
+        }
+        if ($request->hasFile('envio_arte')) {
+            $nova = $request->file('envio_arte')->store('envios', 'local');
+            if (! $nova) {
+                return back()->withInput()->withErrors(['envio_arte' => 'Não foi possível guardar a imagem no servidor.']);
+            }
+            $cfg['arte'] = $nova;
+        }
+        AppSetting::put(EnvioProgramado::CHAVE, $cfg, $request->user()->id);
+        if ($atual['arte'] !== '' && $atual['arte'] !== $cfg['arte']) {
+            Storage::disk('local')->delete($atual['arte']);
+        }
+        $quando = EnvioProgramado::quando($cfg)->format('d/m/Y H:i');
+        AuditLog::record('whatsapp.envio', 'Alterou o envio de arte aos grupos ('.($cfg['ligado'] ? 'ligado' : 'desligado').", {$quando})");
+
+        return redirect()->to(route('settings.whatsapp-grupos').'#envio')->with('status', match (true) {
+            ! $cfg['ligado'] => 'Salvo. O envio está desligado.',
+            EnvioProgramado::arquivo($cfg) === null => 'Salvo, mas falta a arte: sem ela nada será enviado.',
+            default => "Envio salvo para {$quando}.",
+        });
+    }
+
+    /** Teste: envia a arte salva só ao grupo interno. */
+    public function testarEnvio(EnvioProgramado $envio): RedirectResponse
+    {
+        $cfg = EnvioProgramado::config();
+        $grupo = Lembrete::grupo();
+        $erro = match (true) {
+            $grupo === null => 'Cadastre um grupo interno primeiro.',
+            EnvioProgramado::arquivo($cfg) === null => 'Escolha a arte e salve antes de testar.',
+            ! config('whatsapp.connected') => 'O WhatsApp não está conectado.',
+            default => null,
+        };
+        if ($erro === null) {
+            try {
+                $envio->enviar($grupo, $cfg, 'teste');
+            } catch (\Throwable $e) {
+                report($e);
+                $erro = 'O WhatsApp não aceitou o envio. Confira a conexão em WhatsApp > Conexão.';
+            }
+        }
+        $volta = redirect()->to(route('settings.whatsapp-grupos').'#envio');
+
+        return $erro ? $volta->withErrors(['envio' => $erro]) : $volta->with('status', "Teste enviado ao grupo {$grupo['nome']}.");
+    }
+
+    /** Miniatura da arte salva. */
+    public function arte(): BinaryFileResponse
+    {
+        $arquivo = EnvioProgramado::arquivo(EnvioProgramado::config());
+        abort_if($arquivo === null, 404);
+
+        return response()->file($arquivo, ['Cache-Control' => 'private, no-store']);
     }
 }

@@ -71,6 +71,7 @@
 </form>
 
 @include('settings.partials.lembrete')
+@include('settings.partials.envio')
 
 <template id="tplGrupo">
     @include('settings.partials.grupo-linha', ['i' => '__I__', 'g' => ['jid' => '', 'nome' => '', 'tipo' => 'cliente', 'remetentes' => ''], 'disponiveis' => $disponiveis])

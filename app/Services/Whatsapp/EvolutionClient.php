@@ -102,6 +102,21 @@ class EvolutionClient
         return $r->json('key.id');
     }
 
+    /** Envia uma imagem com legenda. Devolve o id da mensagem no WhatsApp. */
+    public function sendImage(string $jid, string $arquivo, string $legenda = ''): ?string
+    {
+        $r = $this->http()->timeout(40)->post('/message/sendMedia/'.$this->instance(), [
+            'number' => $jid,
+            'mediatype' => 'image',
+            'mimetype' => mime_content_type($arquivo) ?: 'image/png',
+            'caption' => $legenda,
+            'media' => base64_encode((string) file_get_contents($arquivo)),
+            'fileName' => basename($arquivo),
+        ])->throw();
+
+        return $r->json('key.id');
+    }
+
     /**
      * Grupos de que o número da FL participa.
      *

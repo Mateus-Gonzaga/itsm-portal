@@ -38,3 +38,6 @@ Schedule::command('whatsapp:lembrete')->everyMinute()->withoutOverlapping(10);
 
 // Grupos novos em que o número da FL entrou (aviso nas telas do WhatsApp).
 Schedule::command('whatsapp:grupos')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// Arte programada para os grupos (data e mensagem em Configurações > WhatsApp: equipe e grupos): uma vez, na hora marcada.
+Schedule::command('whatsapp:envio')->everyMinute()->withoutOverlapping(10)->runInBackground();

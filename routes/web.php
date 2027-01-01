@@ -109,6 +109,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/novo', [\App\Http\Controllers\WhatsappGruposController::class, 'novo'])->name('.novo');
         Route::put('/lembrete', [\App\Http\Controllers\WhatsappGruposController::class, 'lembrete'])->name('.lembrete');
         Route::post('/lembrete/enviar', [\App\Http\Controllers\WhatsappGruposController::class, 'enviarLembrete'])->middleware('throttle:3,1')->name('.lembrete.enviar');
+        Route::put('/envio', [\App\Http\Controllers\WhatsappGruposController::class, 'envio'])->name('.envio');
+        Route::post('/envio/testar', [\App\Http\Controllers\WhatsappGruposController::class, 'testarEnvio'])->middleware('throttle:3,1')->name('.envio.testar');
+        Route::get('/envio/arte', [\App\Http\Controllers\WhatsappGruposController::class, 'arte'])->name('.envio.arte');
     });
     Route::middleware('role:gestor')->prefix('configuracoes/assistente')->name('settings.assistente')->group(function () {
         Route::put('/chave', [\App\Http\Controllers\AssistenteController::class, 'chave'])->name('.chave');

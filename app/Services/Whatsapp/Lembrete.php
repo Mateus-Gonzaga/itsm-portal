@@ -131,7 +131,8 @@ class Lembrete
         return $texto !== null && Cache::has(self::chaveEco($jid, $texto));
     }
 
-    private static function chaveEco(string $jid, string $texto): string
+    /** Também usada pelo envio programado de arte: a própria mensagem não entra na conversa do grupo. */
+    public static function chaveEco(string $jid, string $texto): string
     {
         return 'whatsapp:lembrete:eco:'.sha1($jid.'|'.trim($texto));
     }
